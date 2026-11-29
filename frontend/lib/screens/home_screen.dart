@@ -8,6 +8,7 @@ import '../providers/notification_provider.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/blood_drop.dart';
+import '../widgets/recovery_code_dialog.dart';
 import 'admin_stats_tab.dart';
 import 'admin_verify_tab.dart';
 import 'home_tab.dart';
@@ -48,6 +49,16 @@ class _HomeScreenState extends State<HomeScreen> {
     _notifications = NotificationProvider(context.read<ApiClient>())
       ..onNew = _onNewNotification
       ..start();
+    // Pengguna baru: tampilkan kode pemulihan sekali saja.
+    final pending = context.read<AuthProvider>().pendingRecoveryCode;
+    if (pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final auth = context.read<AuthProvider>();
+        await showRecoveryCodeDialog(context, pending);
+        auth.clearPendingRecoveryCode();
+      });
+    }
   }
 
   @override

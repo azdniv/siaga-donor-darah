@@ -10,6 +10,7 @@ import '../widgets/blood_drop.dart';
 import '../widgets/motion.dart';
 import 'achievements_screen.dart';
 import 'donor_profile_screen.dart';
+import 'settings_screen.dart';
 
 /// Tab Profil: kartu akun, menu profil pendonor, pengaturan, dan keluar.
 class ProfileTab extends StatelessWidget {
@@ -267,6 +268,15 @@ class ProfileTab extends StatelessWidget {
                   ),
                   const Divider(indent: 70),
                 ],
+                _MenuTile(
+                  icon: Icons.manage_accounts_outlined,
+                  title: context.tr('menu_settings'),
+                  subtitle: context.tr('menu_settings_sub'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                  ),
+                ),
+                const Divider(indent: 70),
                 _MenuTile(
                   icon: Icons.language_rounded,
                   title: context.tr('menu_language'),

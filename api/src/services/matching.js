@@ -77,6 +77,8 @@ function selectDonors(request, donors, opts) {
       distance_km: haversineKm(request.latitude, request.longitude, d.latitude, d.longitude),
     }))
     .filter((x) => x.distance_km <= radiusKm)
+    // Hormati batas jarak yang dipilih pendonor sendiri.
+    .filter((x) => !x.donor.max_distance_km || x.distance_km <= x.donor.max_distance_km)
     .sort((a, b) => a.distance_km - b.distance_km)
     .slice(0, limit);
 }

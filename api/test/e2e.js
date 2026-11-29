@@ -289,6 +289,76 @@ async function main() {
   assert.equal((await call('PATCH', '/donors/me/privacy', sari, { leaderboard_anonymous: false })).status, 200);
   ok('opsi anonim: disembunyikan dari orang lain, tetap terlihat oleh pemiliknya');
 
+  // --- Pengaturan akun ---
+  const akn = await call('POST', '/auth/register', null, { name: 'Akun Uji', email: 'akun@siaga.test', password: 'lama123' });
+  assert.equal(akn.status, 201);
+  assert.match(akn.body.recovery_code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/, 'kode pemulihan diberikan saat daftar');
+  let accToken = akn.body.token;
+  assert.equal((await call('GET', '/auth/me', accToken)).body.has_recovery_code, true);
+  ok('daftar memberi kode pemulihan 8 karakter');
+
+  assert.equal((await call('PATCH', '/auth/me', accToken, { name: '  ' })).status, 400);
+  assert.equal((await call('PATCH', '/auth/me', accToken, { name: 'Akun', phone: 'abc' })).status, 400);
+  const edit = await call('PATCH', '/auth/me', accToken, { name: 'Akun Baru', phone: '0812 3456 789' });
+  assert.equal(edit.status, 200);
+  assert.equal(edit.body.name, 'Akun Baru');
+  ok('ubah nama dan nomor HP dengan validasi');
+
+  assert.equal((await call('POST', '/auth/change-password', accToken, { current_password: 'salah!', new_password: 'baru1234' })).status, 403);
+  assert.equal((await call('POST', '/auth/change-password', accToken, { current_password: 'lama123', new_password: 'lama123' })).status, 400);
+  assert.equal((await call('POST', '/auth/change-password', accToken, { current_password: 'lama123', new_password: '123' })).status, 400);
+  assert.equal((await call('POST', '/auth/change-password', accToken, { current_password: 'lama123', new_password: 'baru1234' })).status, 200);
+  assert.equal((await call('POST', '/auth/login', null, { email: 'akun@siaga.test', password: 'lama123' })).status, 401);
+  const relog = await call('POST', '/auth/login', null, { email: 'akun@siaga.test', password: 'baru1234' });
+  assert.equal(relog.status, 200);
+  assert.ok(!('recovery_hash' in relog.body.user) && !('password_hash' in relog.body.user), 'hash tidak bocor');
+  accToken = relog.body.token;
+  ok('ganti kata sandi: validasi, sandi lama tidak berlaku, hash tidak bocor');
+
+  assert.equal((await call('POST', '/auth/recovery-code', accToken, { password: 'salah!' })).status, 403);
+  const rc1 = await call('POST', '/auth/recovery-code', accToken, { password: 'baru1234' });
+  assert.equal(rc1.status, 200);
+  assert.notEqual(rc1.body.recovery_code, akn.body.recovery_code);
+  assert.equal((await call('POST', '/auth/reset-password', null, { email: 'akun@siaga.test', recovery_code: akn.body.recovery_code, new_password: 'xyz12345' })).status, 401, 'kode lama tidak berlaku');
+  ok('membuat ulang kode pemulihan membatalkan yang lama');
+
+  assert.equal((await call('POST', '/auth/reset-password', null, { email: 'akun@siaga.test', recovery_code: 'AAAA-BBBB', new_password: 'xyz12345' })).status, 401);
+  assert.equal((await call('POST', '/auth/reset-password', null, { email: 'akun@siaga.test', recovery_code: rc1.body.recovery_code, new_password: '12' })).status, 400);
+  const compact = rc1.body.recovery_code.replace('-', '').toLowerCase();
+  assert.equal((await call('POST', '/auth/reset-password', null, { email: 'akun@siaga.test', recovery_code: compact, new_password: 'reset9876' })).status, 200, 'huruf kecil dan tanpa tanda hubung diterima');
+  assert.equal((await call('POST', '/auth/login', null, { email: 'akun@siaga.test', password: 'reset9876' })).status, 200);
+  assert.equal((await call('POST', '/auth/reset-password', null, { email: 'akun@siaga.test', recovery_code: rc1.body.recovery_code, new_password: 'ulang1234' })).status, 401, 'kode sekali pakai');
+  const afterReset = await call('POST', '/auth/login', null, { email: 'akun@siaga.test', password: 'reset9876' });
+  assert.equal((await call('GET', '/auth/me', afterReset.body.token)).body.has_recovery_code, false);
+  accToken = afterReset.body.token;
+  ok('lupa kata sandi lewat kode pemulihan: sekali pakai dan tidak peka huruf besar-kecil');
+
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await call('POST', '/auth/reset-password', null, { email: 'tidakada@siaga.test', recovery_code: 'AAAA-BBBB', new_password: 'abcdef12' })).status, 401);
+  }
+  assert.equal((await call('POST', '/auth/reset-password', null, { email: 'tidakada@siaga.test', recovery_code: 'AAAA-BBBB', new_password: 'abcdef12' })).status, 429);
+  for (let i = 0; i < 8; i++) {
+    assert.equal((await call('POST', '/auth/login', null, { email: 'spam@siaga.test', password: 'x' })).status, 401);
+  }
+  assert.equal((await call('POST', '/auth/login', null, { email: 'spam@siaga.test', password: 'x' })).status, 429);
+  ok('percobaan login dan reset sandi yang gagal berulang diblokir (429)');
+
+  assert.equal((await call('PATCH', '/donors/me/preferences', accToken, { max_distance_km: 10 })).status, 404, 'belum punya profil pendonor');
+  assert.equal((await call('PUT', '/donors/me', accToken, { blood_type: 'B', rhesus: '+', latitude: -7.26, longitude: 112.75 })).status, 200);
+  assert.equal((await call('PATCH', '/donors/me/preferences', accToken, { max_distance_km: 0 })).status, 400);
+  assert.equal((await call('PATCH', '/donors/me/preferences', accToken, { max_distance_km: 'dekat' })).status, 400);
+  assert.equal((await call('PATCH', '/donors/me/preferences', accToken, { max_distance_km: 10 })).status, 200);
+  assert.equal((await call('GET', '/donors/me', accToken)).body.max_distance_km, 10);
+  assert.equal((await call('PATCH', '/donors/me/preferences', accToken, { max_distance_km: null })).status, 200);
+  assert.equal((await call('GET', '/donors/me', accToken)).body.max_distance_km, null);
+  ok('preferensi jarak maksimal undangan tersimpan, divalidasi, dan bisa dikosongkan');
+
+  assert.equal((await call('DELETE', '/auth/me', admin, { password: 'admin123' })).status, 403, 'admin tidak bisa dihapus');
+  assert.equal((await call('DELETE', '/auth/me', accToken, { password: 'salah!' })).status, 403);
+  assert.equal((await call('DELETE', '/auth/me', accToken, { password: 'reset9876' })).status, 200);
+  assert.equal((await call('POST', '/auth/login', null, { email: 'akun@siaga.test', password: 'reset9876' })).status, 401);
+  ok('hapus akun: butuh kata sandi, admin dilindungi, login setelahnya gagal');
+
   // --- Statistik admin ---
   const stats = await call('GET', '/admin/stats', admin);
   assert.equal(stats.status, 200);

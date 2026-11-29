@@ -18,6 +18,10 @@ class AuthProvider extends ChangeNotifier {
   AuthStatus status = AuthStatus.loading;
   AppUser? user;
 
+  /// Kode pemulihan yang baru dibuat dan belum ditampilkan ke pengguna.
+  /// Hanya ada di memori; dikosongkan setelah dialog ditutup.
+  String? pendingRecoveryCode;
+
   /// Dipanggil sekali saat aplikasi dibuka: pulihkan sesi dari token tersimpan.
   Future<void> init() async {
     try {
@@ -60,7 +64,49 @@ class AuthProvider extends ChangeNotifier {
       'password': password,
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
     }) as Map<String, dynamic>;
+    pendingRecoveryCode = data['recovery_code'] as String?;
     await _startSession(data);
+  }
+
+  void clearPendingRecoveryCode() => pendingRecoveryCode = null;
+
+  Future<void> updateProfile({required String name, String? phone}) async {
+    final data = await _api.patch('/auth/me', {
+      'name': name.trim(),
+      'phone': (phone ?? '').trim().isEmpty ? null : phone!.trim(),
+    });
+    if (data is Map<String, dynamic>) await refreshUser();
+  }
+
+  Future<void> changePassword(String current, String next) async {
+    await _api.post('/auth/change-password',
+        {'current_password': current, 'new_password': next});
+  }
+
+  /// Membuat kode pemulihan baru. Kode lama otomatis tidak berlaku.
+  Future<String> regenerateRecoveryCode(String password) async {
+    final data = await _api.post('/auth/recovery-code', {'password': password})
+        as Map<String, dynamic>;
+    await refreshUser();
+    return data['recovery_code'] as String;
+  }
+
+  /// Atur ulang kata sandi lewat kode pemulihan (tanpa login).
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _api.post('/auth/reset-password', {
+      'email': email.trim(),
+      'recovery_code': code.trim(),
+      'new_password': newPassword,
+    });
+  }
+
+  Future<void> deleteAccount(String password) async {
+    await _api.delete('/auth/me', {'password': password});
+    await logout();
   }
 
   Future<void> logout() async {

@@ -7,6 +7,9 @@ class DonorProfile {
   final bool isAvailable;
   final DateTime? lastDonationDate;
 
+  /// Batas jarak undangan pilihan pendonor (km). Null = tanpa batas.
+  final int? maxDistanceKm;
+
   const DonorProfile({
     required this.bloodType,
     required this.rhesus,
@@ -14,6 +17,7 @@ class DonorProfile {
     required this.longitude,
     required this.isAvailable,
     this.lastDonationDate,
+    this.maxDistanceKm,
   });
 
   String get bloodLabel => '$bloodType$rhesus';
@@ -40,6 +44,7 @@ class DonorProfile {
       longitude: (json['longitude'] as num).toDouble(),
       isAvailable: json['is_available'] == true,
       lastDonationDate: last is String ? DateTime.parse(last) : null,
+      maxDistanceKm: (json['max_distance_km'] as num?)?.toInt(),
     );
   }
 }

@@ -88,6 +88,22 @@ router.get('/leaderboard', async (req, res, next) => {
   }
 });
 
+// Preferensi pendonor: jarak terjauh yang mau menerima undangan (null = tanpa batas).
+router.patch('/me/preferences', async (req, res, next) => {
+  try {
+    const v = req.body.max_distance_km;
+    if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= 200)) {
+      return res.status(400).json({ error: 'max_distance_km harus bilangan bulat 1-200 atau null' });
+    }
+    const existing = await db.query('SELECT user_id FROM donor_profiles WHERE user_id = ?', [req.user.id]);
+    if (!existing.length) return res.status(404).json({ error: 'Profil pendonor belum dibuat' });
+    await db.query('UPDATE donor_profiles SET max_distance_km = ? WHERE user_id = ?', [v, req.user.id]);
+    res.json({ max_distance_km: v });
+  } catch (e) {
+    next(e);
+  }
+});
+
 // Tampil anonim di papan peringkat atau tidak.
 router.patch('/me/privacy', async (req, res, next) => {
   try {

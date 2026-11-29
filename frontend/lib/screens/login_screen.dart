@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_client.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/motion.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -137,7 +138,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: ErrorBox(_error!),
                                     ),
                             ),
-                            const SizedBox(height: 22),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: _loading
+                                    ? null
+                                    : () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                const ForgotPasswordScreen(),
+                                          ),
+                                        ),
+                                child: Text(context.tr('fp_link')),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             AppButton(
                               label: context.tr('login_btn'),
                               loading: _loading,

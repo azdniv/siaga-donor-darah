@@ -8,6 +8,9 @@ class AppUser {
   final String? phone;
   final String role; // 'user' atau 'admin'
 
+  /// Apakah kode pemulihan kata sandi masih aktif.
+  final bool hasRecoveryCode;
+
   /// Profil pendonor mentah dari API (null bila belum dibuat).
   /// Akan dibuatkan model sendiri di tahap profil pendonor.
   final Map<String, dynamic>? donorProfile;
@@ -18,6 +21,7 @@ class AppUser {
     required this.email,
     required this.role,
     this.phone,
+    this.hasRecoveryCode = false,
     this.donorProfile,
   });
 
@@ -34,6 +38,7 @@ class AppUser {
       email: json['email'] as String,
       phone: json['phone'] as String?,
       role: json['role'] as String,
+      hasRecoveryCode: json['has_recovery_code'] == true,
       donorProfile: json['donor_profile'] is Map<String, dynamic>
           ? json['donor_profile'] as Map<String, dynamic>
           : null,

@@ -95,3 +95,12 @@ test('selectDonors: memperluas radius menambah kandidat, excludeIds & limit diho
   assert.deepEqual(next.map((x) => x.donor.user_id), [15]);
   assert.equal(selectDonors(hospital, donors, { radiusKm: 25, now, limit: 1 }).length, 1);
 });
+
+test('selectDonors: batas jarak pilihan pendonor (max_distance_km) dihormati', () => {
+  const now = new Date('2026-11-21T00:00:00Z');
+  const near = { ...mk(20, 'A', '+', -7.2800, 112.7600), max_distance_km: 1 }; // sekitar 3 km, batas 1 km
+  const ok = { ...mk(21, 'A', '+', -7.2800, 112.7600), max_distance_km: 10 };
+  const free = { ...mk(22, 'A', '+', -7.2800, 112.7600), max_distance_km: null };
+  const ids = selectDonors(hospital, [near, ok, free], { radiusKm: 25, now }).map((x) => x.donor.user_id);
+  assert.deepEqual(ids.sort(), [21, 22]);
+});

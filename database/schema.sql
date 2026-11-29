@@ -19,6 +19,7 @@ CREATE TABLE users (
   name          VARCHAR(100) NOT NULL,
   email         VARCHAR(150) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
+  recovery_hash VARCHAR(255) NULL,                       -- hash kode pemulihan kata sandi
   phone         VARCHAR(20),
   role          VARCHAR(10)  NOT NULL DEFAULT 'user',
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -35,6 +36,7 @@ CREATE TABLE donor_profiles (
   is_available       TINYINT(1) NOT NULL DEFAULT 1,
   last_donation_date DATE NULL,
   leaderboard_anonymous TINYINT(1) NOT NULL DEFAULT 0,   -- 1 = nama disembunyikan di papan peringkat
+  max_distance_km    INT NULL,                           -- jarak terjauh undangan; NULL = tanpa batas
   updated_at         DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_donor_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT chk_donor_type CHECK (blood_type IN ('A', 'B', 'AB', 'O')),
