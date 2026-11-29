@@ -26,6 +26,7 @@ class CommittedDonor {
   final String name;
   final String? phone;
   final double distanceKm;
+  final DateTime? etaAt;
   final String status; // accepted atau donated
 
   const CommittedDonor({
@@ -34,6 +35,7 @@ class CommittedDonor {
     required this.distanceKm,
     required this.status,
     this.phone,
+    this.etaAt,
   });
 
   bool get hasDonated => status == 'donated';
@@ -45,6 +47,9 @@ class CommittedDonor {
       phone: json['phone'] as String?,
       distanceKm: (json['distance_km'] as num).toDouble(),
       status: json['status'] as String,
+      etaAt: json['eta_at'] is String
+          ? DateTime.parse(json['eta_at'] as String)
+          : null,
     );
   }
 }
@@ -61,6 +66,8 @@ class BloodRequest {
   final double latitude;
   final double longitude;
   final String? note;
+  final String urgency; // critical, urgent, normal
+  final DateTime? neededBy;
   final String status;
   final String? rejectReason;
   final int stageIndex;
@@ -93,6 +100,8 @@ class BloodRequest {
     required this.stageIndex,
     required this.createdAt,
     this.note,
+    this.urgency = 'normal',
+    this.neededBy,
     this.rejectReason,
     this.invited = 0,
     this.committed = 0,
@@ -105,6 +114,12 @@ class BloodRequest {
   String get bloodLabel => '$bloodType$rhesus';
 
   String get statusLabel => requestStatusLabel(status);
+
+  bool get isCritical => urgency == 'critical';
+
+  /// Batas waktu sudah terlewat (hanya bermakna bila [neededBy] diisi).
+  bool get isOverdue =>
+      neededBy != null && neededBy!.isBefore(DateTime.now());
 
   bool get isPending => status == 'pending_verification';
 
@@ -140,6 +155,10 @@ class BloodRequest {
       latitude: (json['latitude'] as num).toDouble(),
       longitude: (json['longitude'] as num).toDouble(),
       note: json['note'] as String?,
+      urgency: (json['urgency'] as String?) ?? 'normal',
+      neededBy: json['needed_by'] is String
+          ? DateTime.parse(json['needed_by'] as String)
+          : null,
       status: json['status'] as String,
       rejectReason: json['reject_reason'] as String?,
       stageIndex: _toInt(json['stage_index']),

@@ -1,3 +1,5 @@
+import '../l10n/server_messages.dart';
+
 /// Satu notifikasi dalam aplikasi (disimpan di tabel notifications).
 class AppNotification {
   final int id;
@@ -15,6 +17,9 @@ class AppNotification {
     required this.createdAt,
     this.requestId,
   });
+
+  /// Judul dan isi dalam bahasa yang sedang aktif.
+  NotificationText get text => translateNotification(title, message);
 
   AppNotification copyWith({bool? isRead}) => AppNotification(
         id: id,

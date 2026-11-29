@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../models/blood_request.dart';
+import '../theme/app_theme.dart';
+import 'request_widgets.dart';
 
 /// Label status permintaan dengan warna sesuai statusnya.
 class StatusChip extends StatelessWidget {
@@ -9,17 +10,18 @@ class StatusChip extends StatelessWidget {
   const StatusChip(this.status, {super.key});
 
   Color _color(BuildContext context) {
+    final palette = context.palette;
     switch (status) {
       case 'active':
-        return Colors.blue.shade700;
+        return palette.info;
       case 'fulfilled':
-        return Colors.green.shade700;
+        return palette.success;
       case 'pending_verification':
-        return Colors.orange.shade800;
+        return palette.warning;
       case 'rejected':
         return Theme.of(context).colorScheme.error;
       default:
-        return Colors.grey.shade700;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -29,15 +31,15 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        requestStatusLabel(status),
+        requestStatusText(context, status),
         style: TextStyle(
           color: color,
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

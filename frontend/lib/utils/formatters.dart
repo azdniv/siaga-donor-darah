@@ -19,3 +19,14 @@ String toApiDate(DateTime d) {
   final day = d.day.toString().padLeft(2, '0');
   return '${d.year}-$month-$day';
 }
+
+/// Jam saja (HH:mm) bila hari ini, selain itu tanggal dan jam.
+String formatWhen(DateTime d) {
+  final l = d.toLocal();
+  final now = DateTime.now();
+  final sameDay = l.year == now.year && l.month == now.month && l.day == now.day;
+  if (!sameDay) return formatDateTime(l);
+  final h = l.hour.toString().padLeft(2, '0');
+  final m = l.minute.toString().padLeft(2, '0');
+  return '$h:$m';
+}

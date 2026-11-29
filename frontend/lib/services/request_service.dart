@@ -27,6 +27,8 @@ class RequestService {
     required String hospitalName,
     required double latitude,
     required double longitude,
+    String urgency = 'normal',
+    DateTime? neededBy,
     String? note,
   }) async {
     await _api.post('/requests', {
@@ -37,6 +39,8 @@ class RequestService {
       'hospital_name': hospitalName,
       'latitude': latitude,
       'longitude': longitude,
+      'urgency': urgency,
+      if (neededBy != null) 'needed_by': neededBy.toUtc().toIso8601String(),
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
     });
   }

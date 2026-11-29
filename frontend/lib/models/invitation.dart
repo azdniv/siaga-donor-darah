@@ -34,6 +34,9 @@ class Invitation {
   final double latitude;
   final double longitude;
   final String? note;
+  final String urgency;
+  final DateTime? neededBy;
+  final DateTime? etaAt;
   final String requestStatus;
 
   const Invitation({
@@ -51,6 +54,9 @@ class Invitation {
     required this.longitude,
     required this.requestStatus,
     this.note,
+    this.urgency = 'normal',
+    this.neededBy,
+    this.etaAt,
   });
 
   String get bloodLabel => '$bloodType$rhesus';
@@ -78,6 +84,13 @@ class Invitation {
       latitude: _toDouble(json['latitude']),
       longitude: _toDouble(json['longitude']),
       note: json['note'] as String?,
+      urgency: (json['urgency'] as String?) ?? 'normal',
+      neededBy: json['needed_by'] is String
+          ? DateTime.parse(json['needed_by'] as String)
+          : null,
+      etaAt: json['eta_at'] is String
+          ? DateTime.parse(json['eta_at'] as String)
+          : null,
       requestStatus: json['request_status'] as String,
     );
   }
