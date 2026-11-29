@@ -10,3 +10,4 @@ frontend/.flutter-plugins*
 frontend/.packages
 
 .idea/
+frontend/devtools_options.yaml
