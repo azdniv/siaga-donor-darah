@@ -75,6 +75,23 @@ final List<_Rule> _errorRules = [
       'sv_too_many', ['n']),
   _Rule(r'max_distance_km harus bilangan bulat 1-200 atau null',
       'sv_dist_invalid'),
+  _Rule(r'Judul acara wajib diisi \(3-150 karakter\)', 'sv_ev_title'),
+  _Rule(r'starts_at dan ends_at harus berupa tanggal dan jam yang valid', 'sv_ev_dates'),
+  _Rule(r'Waktu selesai harus setelah waktu mulai', 'sv_ev_end_before'),
+  _Rule(r'Acara harus berakhir di masa depan', 'sv_ev_past'),
+  _Rule(r'Acara maksimal (\d+) hari dari sekarang', 'sv_ev_far', ['n']),
+  _Rule(r'quota harus bilangan bulat 1-10000 atau kosong', 'sv_ev_quota'),
+  _Rule(r'Lokasi tidak ditemukan', 'sv_site_nf'),
+  _Rule(r'Nama lokasi wajib diisi \(maksimal 150 karakter\)', 'sv_loc_name'),
+  _Rule(r'latitude dan longitude di luar jangkauan', 'sv_coord_range'),
+  _Rule(r'Acara tidak ditemukan', 'sv_ev_nf'),
+  _Rule(r'Acara sudah dibatalkan', 'sv_ev_cancelled'),
+  _Rule(r'Acara sudah selesai', 'sv_ev_over'),
+  _Rule(r'Kuota acara sudah penuh', 'sv_ev_full'),
+  _Rule(r'Kuota tidak boleh lebih kecil dari jumlah peserta saat ini',
+      'sv_ev_quota_small'),
+  _Rule(r'Alamat wajib diisi \(maksimal 255 karakter\)', 'sv_site_addr'),
+  _Rule(r"kind harus 'pmi', 'hospital', atau 'other'", 'sv_site_kind'),
   _Rule(r'Terjadi kesalahan pada server', 'sv_server_error'),
   _Rule(r'Terjadi kesalahan \((\d+)\)\.', 'sv_http_error', ['code']),
   _Rule(r'Server tidak merespons\. Pastikan API sudah dijalankan\.',
@@ -128,6 +145,14 @@ final _rejectedMsg = RegExp(r'^Alasan: (.+)$', dotAll: true);
 final _etaMsg = RegExp(
     r'^(.+) memperbarui perkiraan waktu tiba untuk (.+)\.$',
     dotAll: true);
+final _evNewTitle = RegExp(r'^Acara donor baru: (.+)$', dotAll: true);
+final _evNewMsg = RegExp(
+    r'^(.+) di (.+) pada (.+)\. Jarak sekitar ([\d.]+) km dari lokasimu\.$',
+    dotAll: true);
+final _evUpdMsg =
+    RegExp(r'^(.+) diperbarui\. Cek waktu dan lokasi terbaru\.$', dotAll: true);
+final _evCanMsg =
+    RegExp(r'^(.+) dibatalkan oleh penyelenggara\.$', dotAll: true);
 final _withdrawMsg = RegExp(
     r'^(.+) tidak jadi mendonorkan darah untuk (.+)\.$',
     dotAll: true);
@@ -157,7 +182,33 @@ NotificationText translateNotification(String title, String message,
     );
   }
 
+  final et = _evNewTitle.firstMatch(title);
+  final em = _evNewMsg.firstMatch(message);
+  if (et != null && em != null) {
+    return NotificationText(
+      s.get('nf_ev_new_title', {'title': et.group(1)!}),
+      s.get('nf_ev_new_msg', {
+        'title': em.group(1)!,
+        'place': em.group(2)!,
+        'when': em.group(3)!,
+        'km': em.group(4)!,
+      }),
+    );
+  }
+
   switch (title) {
+    case 'Acara donor diperbarui':
+      final m = _evUpdMsg.firstMatch(message);
+      if (m != null) {
+        return NotificationText(s.get('nf_ev_upd_title'),
+            s.get('nf_ev_upd_msg', {'title': m.group(1)!}));
+      }
+    case 'Acara donor dibatalkan':
+      final m = _evCanMsg.firstMatch(message);
+      if (m != null) {
+        return NotificationText(s.get('nf_ev_can_title'),
+            s.get('nf_ev_can_msg', {'title': m.group(1)!}));
+      }
     case 'Permintaan kedaluwarsa':
       final key = message.startsWith('Batas waktu')
           ? 'nf_expired_deadline'

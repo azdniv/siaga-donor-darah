@@ -359,6 +359,91 @@ async function main() {
   assert.equal((await call('POST', '/auth/login', null, { email: 'akun@siaga.test', password: 'reset9876' })).status, 401);
   ok('hapus akun: butuh kata sandi, admin dilindungi, login setelahnya gagal');
 
+  // --- Lokasi dan acara donor ---
+  const ev_iso = (days, hours = 0) => new Date(Date.now() + days * 86400000 + hours * 3600000).toISOString();
+  const ev_sites = await call('GET', '/sites', sari);
+  assert.equal(ev_sites.status, 200);
+  assert.ok(ev_sites.body.length >= 3);
+  assert.ok(ev_sites.body.every((x) => typeof x.distance_km === 'number'), 'jarak dihitung dari profil pendonor');
+  assert.deepEqual(ev_sites.body.map((x) => x.distance_km), ev_sites.body.map((x) => x.distance_km).slice().sort((a, b) => a - b), 'terdekat lebih dulu');
+  const ev_siteBody = { name: 'Lokasi Uji', kind: 'pmi', address: 'Jl. Uji 1', latitude: -7.27, longitude: 112.75, phone: '031-123456', hours: '08.00-12.00' };
+  assert.equal((await call('POST', '/sites', sari, ev_siteBody)).status, 403);
+  assert.equal((await call('POST', '/sites', admin, { ...ev_siteBody, name: '' })).status, 400);
+  assert.equal((await call('POST', '/sites', admin, { ...ev_siteBody, latitude: 'x' })).status, 400);
+  assert.equal((await call('POST', '/sites', admin, { ...ev_siteBody, kind: 'lain' })).status, 400);
+  const ev_newSite = await call('POST', '/sites', admin, ev_siteBody);
+  assert.equal(ev_newSite.status, 201);
+  assert.equal((await call('PUT', '/sites/' + ev_newSite.body.id, admin, { ...ev_siteBody, name: 'Lokasi Uji 2' })).body.name, 'Lokasi Uji 2');
+  assert.equal((await call('DELETE', '/sites/' + ev_newSite.body.id, admin)).status, 200);
+  assert.ok(!(await call('GET', '/sites', sari)).body.some((x) => x.id === ev_newSite.body.id), 'lokasi nonaktif tidak tampil');
+  assert.equal((await call('PUT', '/sites/99999', admin, ev_siteBody)).status, 404);
+  ok('lokasi donor: daftar terdekat, hanya admin yang mengelola, validasi, nonaktif');
+
+  const ev_evList = await call('GET', '/events', sari);
+  assert.equal(ev_evList.status, 200);
+  assert.ok(ev_evList.body.length >= 2);
+  const ev_ev1 = ev_evList.body[0];
+  assert.equal(ev_ev1.going_count, 0);
+  assert.equal(ev_ev1.i_am_going, false);
+  assert.equal(typeof ev_ev1.distance_km, 'number');
+  const ev_joined = await call('POST', '/events/' + ev_ev1.id + '/rsvp', sari);
+  assert.equal(ev_joined.status, 200);
+  assert.equal(ev_joined.body.i_am_going, true);
+  assert.equal(ev_joined.body.going_count, 1);
+  assert.equal((await call('POST', '/events/' + ev_ev1.id + '/rsvp', sari)).body.going_count, 1, 'daftar dua kali tidak menggandakan');
+  assert.equal((await call('GET', '/events/mine', sari)).body.length, 1);
+  const ev_detailUser = await call('GET', '/events/' + ev_ev1.id, sari);
+  assert.ok(!('attendees' in ev_detailUser.body), 'peserta tidak terlihat oleh pengguna biasa');
+  const ev_detailAdmin = await call('GET', '/events/' + ev_ev1.id, admin);
+  assert.equal(ev_detailAdmin.body.attendees.length, 1);
+  assert.equal((await call('DELETE', '/events/' + ev_ev1.id + '/rsvp', sari)).body.going_count, 0);
+  assert.equal((await call('GET', '/events/mine', sari)).body.length, 0);
+  assert.equal((await call('POST', '/events/99999/rsvp', sari)).status, 404);
+  ok('acara donor: daftar, ikut, batal ikut, peserta hanya terlihat admin');
+
+  const ev_evBody = { title: 'Donor Uji', description: 'x', site_id: 1, starts_at: ev_iso(2), ends_at: ev_iso(2, 4), organizer: 'Panitia', quota: 1 };
+  assert.equal((await call('POST', '/events', sari, ev_evBody)).status, 403);
+  assert.equal((await call('POST', '/events', admin, { ...ev_evBody, title: 'ab' })).status, 400);
+  assert.equal((await call('POST', '/events', admin, { ...ev_evBody, ends_at: ev_iso(1) })).status, 400, 'selesai sebelum mulai');
+  assert.equal((await call('POST', '/events', admin, { ...ev_evBody, starts_at: ev_iso(-3), ends_at: ev_iso(-2) })).status, 400, 'sudah lewat');
+  assert.equal((await call('POST', '/events', admin, { ...ev_evBody, quota: 0 })).status, 400);
+  assert.equal((await call('POST', '/events', admin, { ...ev_evBody, site_id: 99999 })).status, 400);
+  assert.equal((await call('POST', '/events', admin, { ...ev_evBody, site_id: undefined, location_name: 'Balai', latitude: 'a', longitude: 1 })).status, 400);
+  const ev_created = await call('POST', '/events', admin, ev_evBody);
+  assert.equal(ev_created.status, 201);
+  assert.equal(ev_created.body.location_name, 'Unit Donor Darah PMI (contoh)', 'lokasi disalin dari site_id');
+  const ev_evId = ev_created.body.id;
+  const ev_sariNotifs = (await call('GET', '/notifications', sari)).body.items;
+  assert.ok(ev_sariNotifs.some((n) => n.title === 'Acara donor baru: Donor Uji'), 'pendonor terdekat diberi tahu');
+  ok('acara baru: hanya admin, validasi waktu/kuota/lokasi, lokasi dari site_id, pendonor sekitar diberi tahu');
+
+  assert.equal((await call('POST', '/events/' + ev_evId + '/rsvp', sari)).status, 200);
+  assert.equal((await call('POST', '/events/' + ev_evId + '/rsvp', lina)).status, 409, 'kuota penuh');
+  const ev_full = await call('GET', '/events/' + ev_evId, lina);
+  assert.equal(ev_full.body.is_full, true);
+  assert.equal((await call('PUT', '/events/' + ev_evId, admin, { ...ev_evBody, quota: 1, title: 'Donor Uji' })).status, 200);
+  assert.equal((await call('POST', '/events', admin, { ...ev_evBody, quota: 5 })).status, 201);
+  ok('kuota acara dihormati');
+
+  const ev_upd = await call('PUT', '/events/' + ev_evId, admin, { ...ev_evBody, starts_at: ev_iso(3), ends_at: ev_iso(3, 4), quota: 3 });
+  assert.equal(ev_upd.status, 200);
+  assert.ok((await call('GET', '/notifications', sari)).body.items.some((n) => n.title === 'Acara donor diperbarui'), 'peserta diberi tahu perubahan jadwal');
+  assert.equal((await call('PUT', '/events/' + ev_evId, admin, { ...ev_evBody, quota: 1, starts_at: ev_iso(3), ends_at: ev_iso(3, 4), site_id: 1 })).status, 200);
+  await call('POST', '/events/' + ev_evId + '/rsvp', sari);
+  ok('mengubah acara memberi tahu peserta');
+
+  assert.equal((await call('POST', '/events/' + ev_evId + '/cancel', sari)).status, 403);
+  const ev_cancelled = await call('POST', '/events/' + ev_evId + '/cancel', admin);
+  assert.equal(ev_cancelled.status, 200);
+  assert.equal(ev_cancelled.body.status, 'cancelled');
+  assert.ok((await call('GET', '/notifications', sari)).body.items.some((n) => n.title === 'Acara donor dibatalkan'));
+  assert.equal((await call('POST', '/events/' + ev_evId + '/cancel', admin)).status, 409);
+  assert.equal((await call('POST', '/events/' + ev_evId + '/rsvp', lina)).status, 409, 'tidak bisa ikut acara batal');
+  assert.equal((await call('PUT', '/events/' + ev_evId, admin, ev_evBody)).status, 409);
+  assert.ok(!(await call('GET', '/events', sari)).body.some((e) => e.id === ev_evId), 'acara batal tidak muncul di daftar aktif');
+  assert.ok((await call('GET', '/events?past=1', sari)).body.some((e) => e.id === ev_evId), 'acara batal muncul di riwayat');
+  ok('membatalkan acara: peserta diberi tahu, tidak bisa diikuti, pindah ke riwayat');
+
   // --- Statistik admin ---
   const stats = await call('GET', '/admin/stats', admin);
   assert.equal(stats.status, 200);

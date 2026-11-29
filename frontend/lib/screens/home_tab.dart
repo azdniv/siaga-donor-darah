@@ -14,6 +14,7 @@ import '../utils/formatters.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/blood_drop.dart';
 import '../widgets/motion.dart';
+import '../widgets/next_event_card.dart';
 import 'create_request_screen.dart';
 import 'education_screen.dart';
 
@@ -212,6 +213,11 @@ class _HomeTabState extends State<HomeTab> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 14),
+          const FadeSlideIn(
+            delay: Duration(milliseconds: 290),
+            child: NextEventCard(),
           ),
           const SizedBox(height: 14),
           FadeSlideIn(

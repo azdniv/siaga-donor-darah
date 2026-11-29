@@ -11,6 +11,7 @@ import '../widgets/motion.dart';
 import 'achievements_screen.dart';
 import 'donor_profile_screen.dart';
 import 'education_screen.dart';
+import 'events_screen.dart';
 import 'settings_screen.dart';
 
 /// Tab Profil: kartu akun, menu profil pendonor, pengaturan, dan keluar.
@@ -269,6 +270,17 @@ class ProfileTab extends StatelessWidget {
                   ),
                   const Divider(indent: 70),
                 ],
+                _MenuTile(
+                  icon: Icons.event_available_outlined,
+                  title: context.tr(
+                      user.isAdmin ? 'menu_events_admin' : 'menu_events'),
+                  subtitle: context.tr(
+                      user.isAdmin ? 'menu_events_admin_sub' : 'menu_events_sub'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const EventsScreen()),
+                  ),
+                ),
+                const Divider(indent: 70),
                 _MenuTile(
                   icon: Icons.menu_book_outlined,
                   title: context.tr('menu_edu'),

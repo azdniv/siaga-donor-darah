@@ -12,6 +12,8 @@ app.use('/auth', require('./routes/auth'));
 app.use('/donors', require('./routes/donors'));
 app.use('/requests', require('./routes/requests'));
 app.use('/notifications', require('./routes/notifications'));
+app.use('/sites', require('./routes/sites'));
+app.use('/events', require('./routes/events'));
 app.use('/admin', require('./routes/admin'));
 
 app.use((req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan' }));

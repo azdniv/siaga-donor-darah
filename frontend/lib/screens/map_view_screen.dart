@@ -12,7 +12,15 @@ class MapViewScreen extends StatelessWidget {
   final LatLng point;
   final String title;
 
-  const MapViewScreen({super.key, required this.point, required this.title});
+  /// Judul bilah atas; bawaan "Lokasi rumah sakit".
+  final String? screenTitle;
+
+  const MapViewScreen({
+    super.key,
+    required this.point,
+    required this.title,
+    this.screenTitle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +28,7 @@ class MapViewScreen extends StatelessWidget {
     final coords =
         '${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('map_hospital'))),
+      appBar: AppBar(title: Text(screenTitle ?? context.tr('map_hospital'))),
       body: FlutterMap(
         options: MapOptions(
           initialCenter: point,
