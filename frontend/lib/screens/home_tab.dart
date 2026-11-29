@@ -15,6 +15,7 @@ import '../widgets/app_widgets.dart';
 import '../widgets/blood_drop.dart';
 import '../widgets/motion.dart';
 import 'create_request_screen.dart';
+import 'education_screen.dart';
 
 /// Angka ringkas untuk kartu statistik di beranda.
 class _Summary {
@@ -212,7 +213,50 @@ class _HomeTabState extends State<HomeTab> {
               ],
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 14),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 310),
+            child: AppCard(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const EducationScreen()),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Icon(Icons.menu_book_rounded,
+                        color: Theme.of(context).colorScheme.primary),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.tr('edu_banner_title'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 15.5)),
+                        const SizedBox(height: 2),
+                        Text(context.tr('edu_banner_sub'),
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           FadeSlideIn(
             delay: const Duration(milliseconds: 340),
             child: _TipCard(text: context.tr('tip_$tipIndex')),

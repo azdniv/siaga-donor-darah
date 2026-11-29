@@ -10,6 +10,7 @@ import '../widgets/blood_drop.dart';
 import '../widgets/motion.dart';
 import 'achievements_screen.dart';
 import 'donor_profile_screen.dart';
+import 'education_screen.dart';
 import 'settings_screen.dart';
 
 /// Tab Profil: kartu akun, menu profil pendonor, pengaturan, dan keluar.
@@ -268,6 +269,15 @@ class ProfileTab extends StatelessWidget {
                   ),
                   const Divider(indent: 70),
                 ],
+                _MenuTile(
+                  icon: Icons.menu_book_outlined,
+                  title: context.tr('menu_edu'),
+                  subtitle: context.tr('menu_edu_sub'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const EducationScreen()),
+                  ),
+                ),
+                const Divider(indent: 70),
                 _MenuTile(
                   icon: Icons.manage_accounts_outlined,
                   title: context.tr('menu_settings'),
