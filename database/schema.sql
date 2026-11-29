@@ -54,6 +54,8 @@ CREATE TABLE blood_requests (
   latitude         DOUBLE       NOT NULL,
   longitude        DOUBLE       NOT NULL,
   note             TEXT NULL,
+  urgency          VARCHAR(10)  NOT NULL DEFAULT 'normal',   -- critical | urgent | normal
+  needed_by        DATETIME NULL,                           -- batas waktu darah dibutuhkan (UTC)
   status           VARCHAR(25)  NOT NULL DEFAULT 'pending_verification',
   reject_reason    TEXT NULL,
   verified_by      INT NULL,
@@ -66,6 +68,7 @@ CREATE TABLE blood_requests (
   CONSTRAINT chk_req_type  CHECK (blood_type IN ('A', 'B', 'AB', 'O')),
   CONSTRAINT chk_req_rh    CHECK (rhesus IN ('+', '-')),
   CONSTRAINT chk_req_units CHECK (units_needed BETWEEN 1 AND 20),
+  CONSTRAINT chk_req_urgency CHECK (urgency IN ('critical', 'urgent', 'normal')),
   CONSTRAINT chk_req_status CHECK (status IN ('pending_verification', 'active', 'fulfilled',
                                               'rejected', 'expired', 'cancelled')),
   INDEX idx_requests_status (status),
@@ -82,6 +85,7 @@ CREATE TABLE request_matches (
   status       VARCHAR(15) NOT NULL DEFAULT 'notified',
   notified_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   responded_at DATETIME NULL,
+  eta_at       DATETIME NULL,                           -- perkiraan waktu tiba pendonor (UTC)
   CONSTRAINT fk_match_request FOREIGN KEY (request_id) REFERENCES blood_requests(id) ON DELETE CASCADE,
   CONSTRAINT fk_match_donor   FOREIGN KEY (donor_id)   REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT chk_match_status CHECK (status IN ('notified', 'accepted', 'declined', 'donated')),
