@@ -12,4 +12,8 @@ module.exports = {
   donorIntervalDays: num(process.env.DONOR_INTERVAL_DAYS, 90),
   stageTimeoutMin: num(process.env.STAGE_TIMEOUT_MIN, 10),
   donorsPerUnit: num(process.env.DONORS_PER_UNIT, 3),
+  // Pengali waktu tunggu per tahap radius: makin mendesak, makin cepat diperluas.
+  stageTimeoutFactor: { critical: 0.3, urgent: 0.6, normal: 1 },
+  // Pengali jumlah pendonor yang diundang per kantong.
+  inviteFactor: { critical: 2, urgent: 1.5, normal: 1 },
 };

@@ -73,10 +73,10 @@ router.patch('/me/availability', async (req, res, next) => {
 router.get('/me/invitations', async (req, res, next) => {
   try {
     const rows = await db.query(
-      `SELECT m.id AS match_id, m.status, m.distance_km, m.notified_at,
+      `SELECT m.id AS match_id, m.status, m.distance_km, m.notified_at, m.eta_at,
               r.id AS request_id, r.patient_name, r.blood_type, r.rhesus,
               r.units_needed, r.hospital_name, r.latitude, r.longitude, r.note,
-              r.status AS request_status
+              r.urgency, r.needed_by, r.status AS request_status
          FROM request_matches m
          JOIN blood_requests r ON r.id = m.request_id
         WHERE m.donor_id = ?

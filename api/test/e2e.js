@@ -178,6 +178,84 @@ async function main() {
   assert.equal(exp.status, 'expired');
   ok('radius terakhir habis dan kantong belum terpenuhi -> permintaan kedaluwarsa');
 
+  // --- Urgensi dan batas waktu ---
+  const reqBody = (extra = {}) => ({
+    patient_name: 'Pak Dedi', blood_type: 'O', rhesus: '+', units_needed: 1,
+    hospital_name: 'RS Pusat Surabaya', latitude: -7.2575, longitude: 112.7521, ...extra,
+  });
+  assert.equal((await call('POST', '/requests', budi, reqBody({ urgency: 'darurat' }))).status, 400);
+  assert.equal((await call('POST', '/requests', budi, reqBody({ needed_by: 'bukan-tanggal' }))).status, 400);
+  assert.equal((await call('POST', '/requests', budi, reqBody({ needed_by: new Date(Date.now() - 3600000).toISOString() }))).status, 400);
+  assert.equal((await call('POST', '/requests', budi, reqBody({ needed_by: new Date(Date.now() + 40 * 86400000).toISOString() }))).status, 400);
+  assert.equal(created.body.urgency, 'normal', 'urgensi bawaan = normal');
+  ok('urgensi/batas waktu tidak valid ditolak, urgensi bawaan normal');
+
+  const crit = await call('POST', '/requests', budi, reqBody({
+    blood_type: 'A', rhesus: '+', urgency: 'critical', needed_by: new Date(Date.now() + 2 * 3600000).toISOString(),
+  }));
+  assert.equal(crit.status, 201);
+  assert.equal(crit.body.urgency, 'critical');
+  assert.ok(crit.body.needed_by);
+  const pendingList = await call('GET', '/admin/requests?status=pending_verification', admin);
+  assert.equal(pendingList.body[0].id, crit.body.id, 'yang kritis tampil paling atas bagi admin');
+  ok('permintaan kritis dengan batas waktu tersimpan dan diprioritaskan di daftar admin');
+
+  const critApprove = await call('PATCH', `/admin/requests/${crit.body.id}/verify`, admin, { approve: true });
+  assert.equal(critApprove.status, 200);
+  const critNotif = await call('GET', '/notifications', baru);
+  assert.ok(critNotif.body.items.some((n) => n.title.startsWith('[KRITIS]')), 'notifikasi diberi tanda KRITIS');
+  const baruInv = await call('GET', '/donors/me/invitations', baru);
+  assert.ok(baruInv.body.some((i) => i.urgency === 'critical' && i.needed_by), 'undangan memuat urgensi dan batas waktu');
+  ok('notifikasi dan undangan pendonor memuat tanda urgensi dan batas waktu');
+
+  await db.query('UPDATE blood_requests SET needed_by = NOW() - INTERVAL 1 MINUTE WHERE id = ?', [crit.body.id]);
+  await escalateRequests();
+  const overdue = (await db.query('SELECT status FROM blood_requests WHERE id = ?', [crit.body.id]))[0];
+  assert.equal(overdue.status, 'expired');
+  const ownerNotif = await call('GET', '/notifications', budi);
+  assert.ok(ownerNotif.body.items.some((n) => n.request_id === crit.body.id && n.title === 'Permintaan kedaluwarsa'));
+  ok('batas waktu terlewati -> permintaan kedaluwarsa dan pemohon diberi tahu');
+
+  // --- Jadwal donor (perkiraan waktu tiba) ---
+  const etaReq = await call('POST', '/requests', budi, reqBody({
+    blood_type: 'A', rhesus: '+', urgency: 'urgent', needed_by: new Date(Date.now() + 4 * 3600000).toISOString(),
+  }));
+  assert.equal(etaReq.status, 201);
+  assert.equal((await call('PATCH', `/admin/requests/${etaReq.body.id}/verify`, admin, { approve: true })).status, 200);
+  const hours = (h) => new Date(Date.now() + h * 3600000).toISOString();
+
+  assert.equal((await call('POST', `/requests/${etaReq.body.id}/respond`, baru, { response: 'accepted', eta_at: 'bukan-waktu' })).status, 400);
+  assert.equal((await call('POST', `/requests/${etaReq.body.id}/respond`, baru, { response: 'accepted', eta_at: hours(6) })).status, 400, 'ETA tidak boleh melewati batas waktu');
+  assert.equal((await call('POST', `/requests/${etaReq.body.id}/respond`, baru, { response: 'accepted', eta_at: hours(-3) })).status, 400, 'ETA tidak boleh di masa lalu');
+  ok('perkiraan waktu tiba yang tidak valid atau melewati batas waktu ditolak');
+
+  const accEta = await call('POST', `/requests/${etaReq.body.id}/respond`, baru, { response: 'accepted', eta_at: hours(1) });
+  assert.equal(accEta.status, 200);
+  assert.ok(accEta.body.eta_at, 'ETA tersimpan');
+  const detailEta = await call('GET', `/requests/${etaReq.body.id}`, budi);
+  assert.ok(detailEta.body.committed_donors.every((d) => d.eta_at), 'pemohon melihat jam tiba pendonor');
+  const invEta = await call('GET', '/donors/me/invitations', baru);
+  assert.ok(invEta.body.some((i) => i.request_id === etaReq.body.id && i.eta_at), 'undangan memuat eta_at');
+  ok('menyanggupi dengan ETA: tampil di detail pemohon dan di daftar undangan pendonor');
+
+  assert.equal((await call('PATCH', `/requests/${etaReq.body.id}/eta`, baru, {})).status, 400);
+  assert.equal((await call('PATCH', `/requests/${etaReq.body.id}/eta`, budi, { eta_at: hours(2) })).status, 404, 'hanya pendonor yang menyanggupi');
+  const upEta = await call('PATCH', `/requests/${etaReq.body.id}/eta`, baru, { eta_at: hours(2) });
+  assert.equal(upEta.status, 200);
+  assert.notEqual(upEta.body.eta_at, accEta.body.eta_at);
+  const upNotif = await call('GET', '/notifications', budi);
+  assert.ok(upNotif.body.items.some((n) => n.title === 'Jadwal pendonor diperbarui'));
+  ok('pendonor bisa mengubah ETA dan pemohon diberi tahu');
+
+  const wd = await call('PATCH', `/requests/${etaReq.body.id}/withdraw`, baru);
+  assert.equal(wd.status, 200);
+  assert.equal(wd.body.status, 'declined');
+  assert.equal(wd.body.eta_at, null);
+  assert.equal((await call('PATCH', `/requests/${etaReq.body.id}/withdraw`, baru)).status, 404);
+  const wdNotif = await call('GET', '/notifications', budi);
+  assert.ok(wdNotif.body.items.some((n) => n.title === 'Pendonor membatalkan'));
+  ok('pendonor bisa membatalkan kesanggupan dan pemohon diberi tahu');
+
   // --- Statistik admin ---
   const stats = await call('GET', '/admin/stats', admin);
   assert.equal(stats.status, 200);

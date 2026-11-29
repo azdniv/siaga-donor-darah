@@ -19,7 +19,8 @@ router.get('/requests', async (req, res, next) => {
     const rows = await db.query(
       `SELECT r.*, u.name AS requester_name, u.phone AS requester_phone
          FROM blood_requests r JOIN users u ON u.id = r.requester_id
-         ${where} ORDER BY r.created_at DESC, r.id DESC`,
+         ${where}
+        ORDER BY FIELD(r.urgency, 'critical', 'urgent', 'normal'), r.created_at DESC, r.id DESC`,
       params
     );
     res.json(rows);
