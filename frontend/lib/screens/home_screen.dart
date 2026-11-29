@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../models/app_notification.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../services/api_client.dart';
+import '../theme/app_theme.dart';
+import '../widgets/blood_drop.dart';
 import 'admin_stats_tab.dart';
 import 'admin_verify_tab.dart';
 import 'home_tab.dart';
@@ -14,13 +17,13 @@ import 'profile_tab.dart';
 import 'requests_tab.dart';
 
 class _TabDef {
-  final String label;
+  final String labelKey;
   final IconData icon;
   final IconData selectedIcon;
   final Widget Function() builder;
 
   const _TabDef({
-    required this.label,
+    required this.labelKey,
     required this.icon,
     required this.selectedIcon,
     required this.builder,
@@ -59,9 +62,12 @@ class _HomeScreenState extends State<HomeScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('${notification.title}\n${notification.message}'),
+          content: Text('${notification.text.title}\n${notification.text.message}'),
           duration: const Duration(seconds: 6),
-          action: SnackBarAction(label: 'Lihat', onPressed: _openNotifications),
+          action: SnackBarAction(
+            label: 'OK',
+            onPressed: _openNotifications,
+          ),
         ),
       );
   }
@@ -81,25 +87,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<_TabDef> _userTabs() => [
         _TabDef(
-          label: 'Beranda',
+          labelKey: 'nav_home',
           icon: Icons.home_outlined,
-          selectedIcon: Icons.home,
-          builder: () => HomeTab(onGoToProfile: () => _goTo(3)),
+          selectedIcon: Icons.home_rounded,
+          builder: () => HomeTab(onGoToTab: _goTo),
         ),
         const _TabDef(
-          label: 'Permintaan',
-          icon: Icons.list_alt_outlined,
-          selectedIcon: Icons.list_alt,
+          labelKey: 'nav_requests',
+          icon: Icons.bloodtype_outlined,
+          selectedIcon: Icons.bloodtype,
           builder: _requests,
         ),
         const _TabDef(
-          label: 'Undangan',
+          labelKey: 'nav_invitations',
           icon: Icons.mail_outline,
           selectedIcon: Icons.mail,
           builder: _invitations,
         ),
         const _TabDef(
-          label: 'Profil',
+          labelKey: 'nav_profile',
           icon: Icons.person_outline,
           selectedIcon: Icons.person,
           builder: _userProfile,
@@ -108,19 +114,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<_TabDef> _adminTabs() => const [
         _TabDef(
-          label: 'Verifikasi',
+          labelKey: 'nav_verify',
           icon: Icons.verified_outlined,
           selectedIcon: Icons.verified,
           builder: _verify,
         ),
         _TabDef(
-          label: 'Statistik',
+          labelKey: 'nav_stats',
           icon: Icons.bar_chart_outlined,
-          selectedIcon: Icons.bar_chart,
+          selectedIcon: Icons.bar_chart_rounded,
           builder: _stats,
         ),
         _TabDef(
-          label: 'Akun',
+          labelKey: 'nav_account',
           icon: Icons.person_outline,
           selectedIcon: Icons.person,
           builder: _adminProfile,
@@ -141,45 +147,76 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<AuthProvider>().user!;
+    final user = context.watch<AuthProvider>().user;
+    // Saat keluar, user sesaat bernilai null sebelum layar berganti.
+    if (user == null) return const SizedBox.shrink();
+
     final tabs = user.isAdmin ? _adminTabs() : _userTabs();
     final index = _index >= tabs.length ? 0 : _index;
+    final scheme = Theme.of(context).colorScheme;
 
     return ChangeNotifierProvider<NotificationProvider>.value(
       value: _notifications,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(tabs[index].label),
+          titleSpacing: 20,
+          title: Row(
+            children: [
+              if (index == 0 && !user.isAdmin) ...[
+                SiagaLogo(
+                  size: 26,
+                  drop: scheme.primary,
+                  pulse: scheme.onPrimary,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  context.tr('app_name'),
+                  style: TextStyle(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ] else
+                Text(context.tr(tabs[index].labelKey)),
+            ],
+          ),
           actions: [
             ListenableBuilder(
               listenable: _notifications,
               builder: (context, _) => IconButton(
-                tooltip: 'Notifikasi',
+                tooltip: context.tr('notifications'),
                 onPressed: _openNotifications,
                 icon: Badge(
+                  backgroundColor: context.palette.heroStart,
                   isLabelVisible: _notifications.unread > 0,
                   label: Text('${_notifications.unread}'),
                   child: const Icon(Icons.notifications_outlined),
                 ),
               ),
             ),
+            const SizedBox(width: 6),
           ],
         ),
         body: IndexedStack(
           index: index,
           children: [for (final t in tabs) t.builder()],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: _goTo,
-          destinations: [
-            for (final t in tabs)
-              NavigationDestination(
-                icon: Icon(t.icon),
-                selectedIcon: Icon(t.selectedIcon),
-                label: t.label,
-              ),
-          ],
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: NavigationBar(
+            selectedIndex: index,
+            onDestinationSelected: _goTo,
+            destinations: [
+              for (final t in tabs)
+                NavigationDestination(
+                  icon: Icon(t.icon),
+                  selectedIcon: Icon(t.selectedIcon),
+                  label: context.tr(t.labelKey),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,331 +1,370 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../providers/auth_provider.dart';
-import '../services/api_client.dart';
-import '../utils/formatters.dart';
+import '../providers/settings_provider.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
+import '../widgets/blood_drop.dart';
+import '../widgets/motion.dart';
+import 'donor_profile_screen.dart';
 
-/// Tab Profil. Untuk pengguna biasa berisi form profil pendonor,
-/// untuk admin hanya info akun dan tombol keluar.
-class ProfileTab extends StatefulWidget {
+/// Tab Profil: kartu akun, menu profil pendonor, pengaturan, dan keluar.
+class ProfileTab extends StatelessWidget {
   final bool showDonorForm;
 
   const ProfileTab({super.key, required this.showDonorForm});
 
-  @override
-  State<ProfileTab> createState() => _ProfileTabState();
-}
-
-class _ProfileTabState extends State<ProfileTab> {
-  final _formKey = GlobalKey<FormState>();
-  final _latCtrl = TextEditingController();
-  final _lngCtrl = TextEditingController();
-
-  String? _bloodType;
-  String? _rhesus;
-  bool _available = true;
-  DateTime? _lastDonation;
-
-  bool _saving = false;
-  bool _locating = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    final profile = context.read<AuthProvider>().user?.donor;
-    if (profile != null) {
-      _bloodType = profile.bloodType;
-      _rhesus = profile.rhesus;
-      _available = profile.isAvailable;
-      _lastDonation = profile.lastDonationDate;
-      _latCtrl.text = profile.latitude.toString();
-      _lngCtrl.text = profile.longitude.toString();
-    }
-  }
-
-  @override
-  void dispose() {
-    _latCtrl.dispose();
-    _lngCtrl.dispose();
-    super.dispose();
-  }
-
-  double? _parse(String? v) =>
-      double.tryParse((v ?? '').trim().replaceAll(',', '.'));
-
-  String? _validateCoord(String? v, double min, double max, String label) {
-    final value = _parse(v);
-    if (value == null) return '$label harus berupa angka';
-    if (value < min || value > max) return '$label harus antara $min dan $max';
-    return null;
-  }
-
-  /// Mengisi lokasi dari GPS. Mengembalikan pesan error, atau null bila berhasil.
-  Future<String?> _fetchLocation() async {
-    try {
-      final enabled = await Geolocator.isLocationServiceEnabled();
-      if (!enabled) {
-        return 'Layanan lokasi di perangkat sedang mati. Aktifkan dulu.';
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        return 'Izin lokasi ditolak. Izinkan lewat pengaturan aplikasi, '
-            'atau isi koordinat secara manual.';
-      }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 20),
-        ),
-      );
-      _latCtrl.text = position.latitude.toStringAsFixed(6);
-      _lngCtrl.text = position.longitude.toStringAsFixed(6);
-      return null;
-    } catch (_) {
-      return 'Gagal mendapatkan lokasi. Coba lagi, atau isi koordinat manual.';
-    }
-  }
-
-  Future<void> _useMyLocation() async {
-    setState(() {
-      _locating = true;
-      _error = null;
-    });
-    final problem = await _fetchLocation();
-    if (!mounted) return;
-    setState(() {
-      _locating = false;
-      _error = problem;
-    });
-  }
-
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
+  Future<void> _choose({
+    required BuildContext context,
+    required String title,
+    required List<(String, String)> options,
+    required String current,
+    required ValueChanged<String> onSelected,
+  }) {
+    return showModalBottomSheet<void>(
       context: context,
-      initialDate: _lastDonation ?? now,
-      firstDate: DateTime(now.year - 5),
-      lastDate: now,
-      helpText: 'Tanggal donor terakhir',
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  style: Theme.of(sheet)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+            for (final o in options)
+              ListTile(
+                title: Text(o.$2),
+                trailing: o.$1 == current
+                    ? Icon(Icons.check_circle,
+                        color: Theme.of(sheet).colorScheme.primary)
+                    : null,
+                onTap: () {
+                  Navigator.pop(sheet);
+                  onSelected(o.$1);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
     );
-    if (picked != null && mounted) setState(() => _lastDonation = picked);
   }
 
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_bloodType == null || _rhesus == null) {
-      setState(() => _error = 'Pilih golongan darah dan rhesus dulu.');
-      return;
-    }
+  void _chooseLanguage(BuildContext context) {
+    final settings = context.read<SettingsProvider>();
+    _choose(
+      context: context,
+      title: context.tr('menu_language'),
+      options: [
+        ('system', context.tr('lang_system')),
+        ('id', context.tr('lang_id')),
+        ('en', context.tr('lang_en')),
+      ],
+      current: settings.localeCode ?? 'system',
+      onSelected: (v) => settings.setLocaleCode(v == 'system' ? null : v),
+    );
+  }
 
-    final api = context.read<ApiClient>();
+  void _chooseTheme(BuildContext context) {
+    final settings = context.read<SettingsProvider>();
+    _choose(
+      context: context,
+      title: context.tr('menu_theme'),
+      options: [
+        ('system', context.tr('theme_system')),
+        ('light', context.tr('theme_light')),
+        ('dark', context.tr('theme_dark')),
+      ],
+      current: settings.themeMode.name,
+      onSelected: (v) => settings.setThemeMode(switch (v) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      }),
+    );
+  }
+
+  void _about(BuildContext context) {
+    final palette = context.palette;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            SiagaLogo(
+              size: 34,
+              drop: Theme.of(ctx).colorScheme.primary,
+              pulse: Theme.of(ctx).colorScheme.onPrimary,
+            ),
+            const SizedBox(width: 12),
+            Text(ctx.tr('app_name'),
+                style: TextStyle(
+                    color: palette.heroStart, fontWeight: FontWeight.w800)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(ctx.tr('about_desc')),
+            const SizedBox(height: 12),
+            Text('${ctx.tr('version')} 1.0.0',
+                style: TextStyle(
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.tr('close')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
     final auth = context.read<AuthProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await api.put('/donors/me', {
-        'blood_type': _bloodType,
-        'rhesus': _rhesus,
-        'latitude': _parse(_latCtrl.text),
-        'longitude': _parse(_lngCtrl.text),
-        'is_available': _available,
-        'last_donation_date':
-            _lastDonation == null ? null : toApiDate(_lastDonation!),
-      });
-      await auth.refreshUser();
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Profil pendonor disimpan')),
-      );
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('logout')),
+        content: Text(ctx.tr('logout_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tr('cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('logout')),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await auth.logout();
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<AuthProvider>().user!;
-    final theme = Theme.of(context);
+    final user = context.watch<AuthProvider>().user;
+    if (user == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
+    final profile = user.donor;
+    final initial =
+        user.name.trim().isEmpty ? '?' : user.name.trim()[0].toUpperCase();
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        Card(
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: theme.colorScheme.primaryContainer,
-              child: Icon(Icons.person,
-                  color: theme.colorScheme.onPrimaryContainer),
+        FadeSlideIn(
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [palette.heroStart, palette.heroEnd],
+              ),
+              borderRadius: BorderRadius.circular(28),
             ),
-            title: Text(user.name),
-            subtitle: Text(user.email),
-            trailing: Chip(label: Text(user.isAdmin ? 'Admin' : 'Pengguna')),
-          ),
-        ),
-        if (widget.showDonorForm) ...[
-          const SizedBox(height: 16),
-          Text('Profil pendonor', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          const Text(
-            'Lokasi dan golongan darahmu dipakai untuk mencocokkan kamu dengan '
-            'permintaan darah di sekitarmu.',
-          ),
-          const SizedBox(height: 16),
-          Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text('Golongan darah', style: theme.textTheme.labelLarge),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  emptySelectionAllowed: true,
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 'A', label: Text('A')),
-                    ButtonSegment(value: 'B', label: Text('B')),
-                    ButtonSegment(value: 'AB', label: Text('AB')),
-                    ButtonSegment(value: 'O', label: Text('O')),
-                  ],
-                  selected: _bloodType == null ? <String>{} : {_bloodType!},
-                  onSelectionChanged: (s) => setState(
-                    () => _bloodType = s.isEmpty ? null : s.first,
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: Colors.white,
+                  child: Text(
+                    initial,
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: palette.heroStart,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text('Rhesus', style: theme.textTheme.labelLarge),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  emptySelectionAllowed: true,
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: '+', label: Text('Positif (+)')),
-                    ButtonSegment(value: '-', label: Text('Negatif (-)')),
-                  ],
-                  selected: _rhesus == null ? <String>{} : {_rhesus!},
-                  onSelectionChanged: (s) => setState(
-                    () => _rhesus = s.isEmpty ? null : s.first,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text('Lokasi', style: theme.textTheme.labelLarge),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _latCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                          signed: true,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
                         ),
-                        decoration:
-                            const InputDecoration(labelText: 'Latitude'),
-                        validator: (v) =>
-                            _validateCoord(v, -90, 90, 'Latitude'),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _lngCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                          signed: true,
-                        ),
-                        decoration:
-                            const InputDecoration(labelText: 'Longitude'),
-                        validator: (v) =>
-                            _validateCoord(v, -180, 180, 'Longitude'),
+                      const SizedBox(height: 2),
+                      Text(
+                        user.email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85)),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _locating ? null : _useMyLocation,
-                  icon: _locating
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.my_location),
-                  label: const Text('Gunakan lokasi saya'),
-                ),
-                const SizedBox(height: 24),
-                Text('Donor terakhir', style: theme.textTheme.labelLarge),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.event),
-                  label: Text(
-                    _lastDonation == null
-                        ? 'Belum pernah / pilih tanggal'
-                        : formatDate(_lastDonation!),
-                  ),
-                ),
-                if (_lastDonation != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => setState(() => _lastDonation = null),
-                      child: const Text('Hapus tanggal'),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Bersedia menerima undangan donor'),
-                  subtitle: const Text(
-                    'Matikan bila kamu sedang tidak bisa mendonor.',
-                  ),
-                  value: _available,
-                  onChanged: (v) => setState(() => _available = v),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _error!,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: _saving
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Simpan profil'),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          _Tag(user.isAdmin
+                              ? context.tr('role_admin')
+                              : context.tr('role_user')),
+                          if (profile != null) _Tag(profile.bloodLabel),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
-        const SizedBox(height: 24),
-        OutlinedButton.icon(
-          onPressed: () => context.read<AuthProvider>().logout(),
-          icon: const Icon(Icons.logout),
-          label: const Text('Keluar'),
+        ),
+        const SizedBox(height: 18),
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 100),
+          child: AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                if (showDonorForm) ...[
+                  _MenuTile(
+                    icon: Icons.volunteer_activism_outlined,
+                    title: context.tr('menu_donor_profile'),
+                    subtitle: context.tr('menu_donor_profile_sub'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const DonorProfileScreen()),
+                    ),
+                  ),
+                  const Divider(indent: 70),
+                ],
+                _MenuTile(
+                  icon: Icons.language_rounded,
+                  title: context.tr('menu_language'),
+                  subtitle: Localizations.localeOf(context).languageCode == 'en'
+                      ? context.tr('lang_en')
+                      : context.tr('lang_id'),
+                  onTap: () => _chooseLanguage(context),
+                ),
+                const Divider(indent: 70),
+                _MenuTile(
+                  icon: Icons.palette_outlined,
+                  title: context.tr('menu_theme'),
+                  subtitle: switch (
+                      context.watch<SettingsProvider>().themeMode) {
+                    ThemeMode.light => context.tr('theme_light'),
+                    ThemeMode.dark => context.tr('theme_dark'),
+                    ThemeMode.system => context.tr('theme_system'),
+                  },
+                  onTap: () => _chooseTheme(context),
+                ),
+                const Divider(indent: 70),
+                _MenuTile(
+                  icon: Icons.info_outline_rounded,
+                  title: context.tr('menu_about'),
+                  onTap: () => _about(context),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 180),
+          child: AppButton(
+            label: context.tr('logout'),
+            icon: Icons.logout_rounded,
+            style: AppButtonStyle.outlined,
+            onPressed: () => _confirmLogout(context),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Center(
+          child: Text(
+            '${context.tr('app_name')} 1.0.0',
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  final String text;
+
+  const _Tag(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  const _MenuTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Icon(icon, color: scheme.primary, size: 22),
+      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: Icon(Icons.chevron_right_rounded,
+          color: scheme.onSurfaceVariant),
     );
   }
 }
