@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/blood_drop.dart';
 import '../widgets/motion.dart';
+import 'achievements_screen.dart';
 import 'donor_profile_screen.dart';
 
 /// Tab Profil: kartu akun, menu profil pendonor, pengaturan, dan keluar.
@@ -245,6 +246,16 @@ class ProfileTab extends StatelessWidget {
             child: Column(
               children: [
                 if (showDonorForm) ...[
+                  _MenuTile(
+                    icon: Icons.emoji_events_outlined,
+                    title: context.tr('menu_ach'),
+                    subtitle: context.tr('menu_ach_sub'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const AchievementsScreen()),
+                    ),
+                  ),
+                  const Divider(indent: 70),
                   _MenuTile(
                     icon: Icons.volunteer_activism_outlined,
                     title: context.tr('menu_donor_profile'),
