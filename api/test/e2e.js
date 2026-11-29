@@ -256,6 +256,39 @@ async function main() {
   assert.ok(wdNotif.body.items.some((n) => n.title === 'Pendonor membatalkan'));
   ok('pendonor bisa membatalkan kesanggupan dan pemohon diberi tahu');
 
+  // --- Level, lencana, dan papan peringkat ---
+  const sariStats = await call('GET', '/donors/me/stats', sari);
+  assert.equal(sariStats.status, 200);
+  assert.ok(sariStats.body.donations >= 1);
+  assert.ok(sariStats.body.level.number >= 2, 'sudah donor sekali -> minimal level 2');
+  assert.ok(sariStats.body.badges.find((b) => b.key === 'first_donation').earned);
+  assert.ok(sariStats.body.rank >= 1);
+  const baruStats = await call('GET', '/donors/me/stats', baru);
+  assert.equal(baruStats.body.level.number, 1);
+  assert.equal(baruStats.body.rank, null);
+  assert.equal(baruStats.body.badges.find((b) => b.key === 'first_donation').earned, false);
+  assert.equal(baruStats.body.badges.find((b) => b.key === 'first_donation').current, 0);
+  ok('statistik donor: level, lencana, dan peringkat sesuai riwayat donor');
+
+  const lb1 = await call('GET', '/donors/leaderboard', budi);
+  assert.equal(lb1.status, 200);
+  assert.ok(lb1.body.items.length >= 2);
+  assert.ok(lb1.body.items.every((r) => typeof r.name === 'string' && !('donor_id' in r)));
+  ok('papan peringkat menampilkan nama dan tidak membocorkan id pengguna');
+
+  assert.equal((await call('PATCH', '/donors/me/privacy', sari, { leaderboard_anonymous: 'ya' })).status, 400);
+  assert.equal((await call('PATCH', '/donors/me/privacy', admin, { leaderboard_anonymous: true })).status, 404);
+  assert.equal((await call('PATCH', '/donors/me/privacy', sari, { leaderboard_anonymous: true })).status, 200);
+  const lb2 = await call('GET', '/donors/leaderboard', lina);
+  const sariRow = lb2.body.items.find((r) => r.anonymous);
+  assert.ok(sariRow && sariRow.name === null && sariRow.is_me === false, 'nama Sari disembunyikan dari orang lain');
+  const lb3 = await call('GET', '/donors/leaderboard', sari);
+  const own = lb3.body.items.find((r) => r.is_me);
+  assert.ok(own && own.anonymous && typeof own.name === 'string', 'Sari tetap melihat namanya sendiri');
+  assert.equal((await call('GET', '/donors/me/stats', sari)).body.anonymous, true);
+  assert.equal((await call('PATCH', '/donors/me/privacy', sari, { leaderboard_anonymous: false })).status, 200);
+  ok('opsi anonim: disembunyikan dari orang lain, tetap terlihat oleh pemiliknya');
+
   // --- Statistik admin ---
   const stats = await call('GET', '/admin/stats', admin);
   assert.equal(stats.status, 200);

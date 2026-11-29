@@ -2,6 +2,7 @@
 const router = require('express').Router();
 const db = require('../db');
 const { auth } = require('../middleware/auth');
+const { donorStats, leaderboard } = require('../services/gamification');
 
 router.use(auth);
 
@@ -64,6 +65,42 @@ router.patch('/me/availability', async (req, res, next) => {
     ]);
     const rows = await db.query('SELECT * FROM donor_profiles WHERE user_id = ?', [req.user.id]);
     res.json(rows[0]);
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Statistik donor: level, lencana, dan peringkat.
+router.get('/me/stats', async (req, res, next) => {
+  try {
+    res.json(await donorStats(req.user.id));
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Papan peringkat donor (10 teratas). Nama bisa disembunyikan oleh pemiliknya.
+router.get('/leaderboard', async (req, res, next) => {
+  try {
+    res.json(await leaderboard(req.user.id));
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Tampil anonim di papan peringkat atau tidak.
+router.patch('/me/privacy', async (req, res, next) => {
+  try {
+    if (typeof req.body.leaderboard_anonymous !== 'boolean') {
+      return res.status(400).json({ error: 'leaderboard_anonymous harus true/false' });
+    }
+    const existing = await db.query('SELECT user_id FROM donor_profiles WHERE user_id = ?', [req.user.id]);
+    if (!existing.length) return res.status(404).json({ error: 'Profil pendonor belum dibuat' });
+    await db.query('UPDATE donor_profiles SET leaderboard_anonymous = ? WHERE user_id = ?', [
+      req.body.leaderboard_anonymous ? 1 : 0,
+      req.user.id,
+    ]);
+    res.json({ leaderboard_anonymous: req.body.leaderboard_anonymous });
   } catch (e) {
     next(e);
   }
