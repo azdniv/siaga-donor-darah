@@ -61,6 +61,7 @@ final List<_Rule> _errorRules = [
       'sv_eta_after'),
   _Rule(r'eta_at wajib diisi', 'sv_eta_required'),
   _Rule(r'Kamu belum menyanggupi permintaan ini', 'sv_not_yours'),
+  _Rule(r'leaderboard_anonymous harus true/false', 'sv_privacy_bool'),
   _Rule(r'Terjadi kesalahan pada server', 'sv_server_error'),
   _Rule(r'Terjadi kesalahan \((\d+)\)\.', 'sv_http_error', ['code']),
   _Rule(r'Server tidak merespons\. Pastikan API sudah dijalankan\.',
