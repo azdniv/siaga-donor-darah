@@ -34,6 +34,7 @@ CREATE TABLE donor_profiles (
   longitude          DOUBLE     NOT NULL,
   is_available       TINYINT(1) NOT NULL DEFAULT 1,
   last_donation_date DATE NULL,
+  leaderboard_anonymous TINYINT(1) NOT NULL DEFAULT 0,   -- 1 = nama disembunyikan di papan peringkat
   updated_at         DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_donor_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT chk_donor_type CHECK (blood_type IN ('A', 'B', 'AB', 'O')),
