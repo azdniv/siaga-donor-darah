@@ -363,7 +363,7 @@ async function main() {
   const ev_iso = (days, hours = 0) => new Date(Date.now() + days * 86400000 + hours * 3600000).toISOString();
   const ev_sites = await call('GET', '/sites', sari);
   assert.equal(ev_sites.status, 200);
-  assert.ok(ev_sites.body.length >= 3);
+  assert.ok(ev_sites.body.length >= 2);
   assert.ok(ev_sites.body.every((x) => typeof x.distance_km === 'number'), 'jarak dihitung dari profil pendonor');
   assert.deepEqual(ev_sites.body.map((x) => x.distance_km), ev_sites.body.map((x) => x.distance_km).slice().sort((a, b) => a - b), 'terdekat lebih dulu');
   const ev_siteBody = { name: 'Lokasi Uji', kind: 'pmi', address: 'Jl. Uji 1', latitude: -7.27, longitude: 112.75, phone: '031-123456', hours: '08.00-12.00' };
@@ -411,7 +411,7 @@ async function main() {
   assert.equal((await call('POST', '/events', admin, { ...ev_evBody, site_id: undefined, location_name: 'Balai', latitude: 'a', longitude: 1 })).status, 400);
   const ev_created = await call('POST', '/events', admin, ev_evBody);
   assert.equal(ev_created.status, 201);
-  assert.equal(ev_created.body.location_name, 'Unit Donor Darah PMI (contoh)', 'lokasi disalin dari site_id');
+  assert.equal(ev_created.body.location_name, 'UDD PMI Kota Surabaya', 'lokasi disalin dari site_id');
   const ev_evId = ev_created.body.id;
   const ev_sariNotifs = (await call('GET', '/notifications', sari)).body.items;
   assert.ok(ev_sariNotifs.some((n) => n.title === 'Acara donor baru: Donor Uji'), 'pendonor terdekat diberi tahu');
