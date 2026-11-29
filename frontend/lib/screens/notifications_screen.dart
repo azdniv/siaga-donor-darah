@@ -1,12 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
+import '../models/app_notification.dart';
 import '../providers/notification_provider.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_widgets.dart';
+import '../widgets/motion.dart';
 
-/// Daftar notifikasi. Mengetuk satu notifikasi menandainya sudah dibaca.
+/// Daftar notifikasi dikelompokkan per hari. Ketuk untuk menandai dibaca.
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
+
+  String _group(BuildContext context, DateTime t) {
+    final now = DateTime.now();
+    final d = t.toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    final diff = today.difference(day).inDays;
+    if (diff <= 0) return context.tr('nt_today');
+    if (diff == 1) return context.tr('nt_yesterday');
+    return context.tr('nt_older');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -14,65 +29,106 @@ class NotificationsScreen extends StatelessWidget {
     final items = provider.items;
     final scheme = Theme.of(context).colorScheme;
 
+    // Susun daftar datar: judul kelompok lalu isinya.
+    final rows = <Object>[];
+    String? last;
+    for (final n in items) {
+      final g = _group(context, n.createdAt);
+      if (g != last) {
+        rows.add(g);
+        last = g;
+      }
+      rows.add(n);
+    }
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifikasi'),
+        title: Text(context.tr('notifications')),
         actions: [
           TextButton(
             onPressed: provider.unread == 0 ? null : provider.markAllRead,
-            child: const Text('Tandai semua'),
+            child: Text(context.tr('nt_mark_all')),
           ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: provider.refresh,
         child: items.isEmpty
-            ? ListView(
-                padding: const EdgeInsets.all(32),
-                children: [
-                  const SizedBox(height: 80),
-                  Icon(Icons.notifications_none,
-                      size: 56, color: Colors.grey.shade400),
-                  const SizedBox(height: 12),
-                  const Text('Belum ada notifikasi.',
-                      textAlign: TextAlign.center),
-                ],
-              )
-            : ListView.separated(
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+            ? ListView(children: [
+                EmptyState(
+                  icon: Icons.notifications_none_rounded,
+                  title: context.tr('nt_empty'),
+                  message: context.tr('nt_empty_msg'),
+                ),
+              ])
+            : ListView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                itemCount: rows.length,
                 itemBuilder: (_, i) {
-                  final n = items[i];
-                  return ListTile(
-                    onTap: () => provider.markRead(n),
-                    tileColor: n.isRead
-                        ? null
-                        : scheme.primaryContainer.withValues(alpha: 0.35),
-                    leading: Icon(
-                      n.isRead
-                          ? Icons.notifications_none
-                          : Icons.notifications_active,
-                      color: n.isRead ? Colors.grey : scheme.primary,
-                    ),
-                    title: Text(
-                      n.title,
-                      style: TextStyle(
-                          fontWeight:
-                              n.isRead ? FontWeight.normal : FontWeight.w600),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(n.message),
-                        const SizedBox(height: 2),
-                        Text(
-                          formatDateTime(n.createdAt),
+                  final row = rows[i];
+                  if (row is String) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+                      child: Text(row,
                           style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade600),
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurfaceVariant)),
+                    );
+                  }
+                  final n = row as AppNotification;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: FadeSlideIn(
+                      key: ValueKey(n.id),
+                      child: AppCard(
+                        padding: const EdgeInsets.all(12),
+                        color: n.isRead
+                            ? null
+                            : scheme.primaryContainer.withValues(alpha: 0.45),
+                        onTap: () => provider.markRead(n),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CircleAvatar(
+                              radius: 20,
+                              backgroundColor: n.isRead
+                                  ? scheme.surfaceContainerHighest
+                                  : scheme.primary,
+                              child: Icon(
+                                n.isRead
+                                    ? Icons.notifications_none_rounded
+                                    : Icons.notifications_active_rounded,
+                                size: 20,
+                                color: n.isRead
+                                    ? scheme.onSurfaceVariant
+                                    : scheme.onPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(n.text.title,
+                                      style: TextStyle(
+                                          fontWeight: n.isRead
+                                              ? FontWeight.w500
+                                              : FontWeight.w800)),
+                                  const SizedBox(height: 2),
+                                  Text(n.text.message,
+                                      style: const TextStyle(fontSize: 13.5)),
+                                  const SizedBox(height: 4),
+                                  Text(formatDateTime(n.createdAt),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: scheme.onSurfaceVariant)),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                    isThreeLine: true,
                   );
                 },
               ),

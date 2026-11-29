@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../models/admin_stats.dart';
-import '../models/blood_request.dart';
 import '../services/api_client.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_widgets.dart';
+import '../widgets/motion.dart';
+import '../widgets/request_widgets.dart';
 
 /// Statistik ringkas untuk admin.
 class AdminStatsTab extends StatefulWidget {
@@ -56,99 +60,150 @@ class _AdminStatsTabState extends State<AdminStatsTab> {
     }
   }
 
-  Widget _numberCard(String label, int value, IconData icon) {
+  Color _statusColor(String status) {
+    final p = context.palette;
     final scheme = Theme.of(context).colorScheme;
+    switch (status) {
+      case 'active':
+        return p.info;
+      case 'fulfilled':
+        return p.success;
+      case 'pending_verification':
+        return p.warning;
+      case 'rejected':
+        return scheme.error;
+      default:
+        return scheme.outline;
+    }
+  }
+
+  Widget _numberCard(String label, int value, IconData icon) {
+    final p = context.palette;
     return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-          child: Column(
-            children: [
-              Icon(icon, color: scheme.primary),
-              const SizedBox(height: 6),
-              Text('$value',
-                  style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 2),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12)),
-            ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [p.heroStart, p.heroEnd],
           ),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: Colors.white.withValues(alpha: 0.9)),
+            const SizedBox(height: 6),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: value.toDouble()),
+              duration: const Duration(milliseconds: 800),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, __) => Text('${v.round()}',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 2),
+            Text(label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontSize: 12)),
+          ],
         ),
       ),
     );
   }
 
-  Widget _barRow(String label, int value, int max) {
+  Widget _barRow(String label, int value, int max, Color color) {
+    final fraction = max == 0 ? 0.0 : value / max;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          SizedBox(width: 130, child: Text(label)),
+          SizedBox(
+              width: 120,
+              child: Text(label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis)),
           Expanded(
-            child: LinearProgressIndicator(
-              value: max == 0 ? 0 : value / max,
-              minHeight: 10,
-              borderRadius: BorderRadius.circular(5),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: fraction),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, __) => ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: v,
+                  minHeight: 12,
+                  color: color,
+                  backgroundColor: color.withValues(alpha: 0.15),
+                ),
+              ),
             ),
           ),
           SizedBox(
             width: 36,
-            child: Text('$value', textAlign: TextAlign.end),
+            child: Text('$value',
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
     );
   }
 
-  Widget _section(String title, List<Widget> children) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 15)),
-              const SizedBox(height: 8),
-              ...children,
-            ],
-          ),
+  Widget _section(String title, List<Widget> children) => AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            const SizedBox(height: 8),
+            ...children,
+          ],
         ),
       );
 
   Widget _content(AdminStats s) {
+    final scheme = Theme.of(context).colorScheme;
     final statusMax = s.requestsByStatus.values.fold(0, (a, b) => a > b ? a : b);
     final typeEntries = s.donorsByBloodType.entries.toList();
     final typeMax = s.donorsByBloodType.values.fold(0, (a, b) => a > b ? a : b);
 
-    return ListView(
+    final blocks = <Widget>[
+      Row(
+        children: [
+          _numberCard(context.tr('st_users'), s.users, Icons.people_outline),
+          const SizedBox(width: 10),
+          _numberCard(context.tr('st_donors_available'), s.donorsAvailable,
+              Icons.volunteer_activism),
+          const SizedBox(width: 10),
+          _numberCard(context.tr('st_donations'), s.donations,
+              Icons.favorite_rounded),
+        ],
+      ),
+      _section(context.tr('st_by_status', {'n': s.totalRequests}), [
+        if (s.requestsByStatus.isEmpty) Text(context.tr('st_no_requests')),
+        for (final status in _statusOrder)
+          if (s.requestsByStatus.containsKey(status))
+            _barRow(requestStatusText(context, status),
+                s.requestsByStatus[status]!, statusMax, _statusColor(status)),
+      ]),
+      _section(context.tr('st_by_type', {'n': s.totalDonors}), [
+        if (typeEntries.isEmpty) Text(context.tr('st_no_donors')),
+        for (final e in typeEntries)
+          _barRow(e.key, e.value, typeMax, scheme.primary),
+      ]),
+    ];
+
+    return ListView.separated(
       padding: const EdgeInsets.all(16),
-      children: [
-        Row(
-          children: [
-            _numberCard('Pengguna', s.users, Icons.people_outline),
-            _numberCard('Pendonor tersedia', s.donorsAvailable,
-                Icons.volunteer_activism),
-            _numberCard('Donor terkonfirmasi', s.donations,
-                Icons.bloodtype_outlined),
-          ],
-        ),
-        const SizedBox(height: 8),
-        _section('Permintaan menurut status (${s.totalRequests})', [
-          if (s.requestsByStatus.isEmpty) const Text('Belum ada permintaan.'),
-          for (final status in _statusOrder)
-            if (s.requestsByStatus.containsKey(status))
-              _barRow(requestStatusLabel(status), s.requestsByStatus[status]!,
-                  statusMax),
-        ]),
-        const SizedBox(height: 8),
-        _section('Pendonor menurut golongan darah (${s.totalDonors})', [
-          if (typeEntries.isEmpty) const Text('Belum ada pendonor.'),
-          for (final e in typeEntries) _barRow(e.key, e.value, typeMax),
-        ]),
-      ],
+      itemCount: blocks.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 14),
+      itemBuilder: (_, i) => FadeSlideIn(
+          delay: Duration(milliseconds: 70 * i), child: blocks[i]),
     );
   }
 
@@ -156,19 +211,9 @@ class _AdminStatsTabState extends State<AdminStatsTab> {
   Widget build(BuildContext context) {
     Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const CardSkeletonList();
     } else if (_error != null && _stats == null) {
-      body = ListView(
-        children: [
-          const SizedBox(height: 120),
-          Text(_error!, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          Center(
-            child: OutlinedButton(
-                onPressed: _load, child: const Text('Coba lagi')),
-          ),
-        ],
-      );
+      body = ListView(children: [LoadError(message: _error!, onRetry: _load)]);
     } else {
       body = _content(_stats!);
     }

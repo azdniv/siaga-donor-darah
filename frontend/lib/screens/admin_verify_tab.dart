@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/notification_provider.dart';
+import '../l10n/strings.dart';
 import '../models/blood_request.dart';
+import '../providers/notification_provider.dart';
 import '../services/api_client.dart';
 import '../services/request_service.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_widgets.dart';
+import '../widgets/motion.dart';
+import '../widgets/request_widgets.dart';
 
-/// Daftar permintaan yang menunggu verifikasi admin.
+/// Daftar permintaan yang menunggu verifikasi admin (kritis di atas).
 class AdminVerifyTab extends StatefulWidget {
   const AdminVerifyTab({super.key});
 
@@ -17,12 +21,11 @@ class AdminVerifyTab extends StatefulWidget {
 
 class _AdminVerifyTabState extends State<AdminVerifyTab> {
   late final RequestService _service;
+  late final NotificationProvider _notif;
   List<BloodRequest> _items = [];
   final Set<int> _busy = {};
   bool _loading = true;
   String? _error;
-
-  late final NotificationProvider _notif;
   int _notifVersion = 0;
 
   void _onNotif() {
@@ -33,12 +36,6 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
   }
 
   @override
-  void dispose() {
-    _notif.removeListener(_onNotif);
-    super.dispose();
-  }
-
-  @override
   void initState() {
     super.initState();
     _notif = context.read<NotificationProvider>();
@@ -46,6 +43,12 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
     _notif.addListener(_onNotif);
     _service = RequestService(context.read<ApiClient>());
     _load();
+  }
+
+  @override
+  void dispose() {
+    _notif.removeListener(_onNotif);
+    super.dispose();
   }
 
   void _snack(String message) {
@@ -81,8 +84,8 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
       final invited = await _service.verify(r.id, approve: true);
       if (!mounted) return;
       _snack(invited > 0
-          ? 'Disetujui. $invited pendonor diundang.'
-          : 'Disetujui, tetapi belum ada pendonor yang cocok di radius awal.');
+          ? context.tr('av_approved_n', {'n': invited})
+          : context.tr('av_approved_0'));
       await _load();
     } on ApiException catch (e) {
       if (mounted) _snack(e.message);
@@ -96,39 +99,36 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
     final reason = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Tolak permintaan'),
+        title: Text(ctx.tr('av_reject_title')),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLines: 2,
-          decoration: const InputDecoration(
-            labelText: 'Alasan penolakan',
-            border: OutlineInputBorder(),
-          ),
+          decoration: InputDecoration(labelText: ctx.tr('av_reason')),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal')),
+              child: Text(ctx.tr('cancel'))),
           FilledButton(
             onPressed: () {
               final text = controller.text.trim();
               if (text.isEmpty) return;
               Navigator.pop(ctx, text);
             },
-            child: const Text('Tolak'),
+            child: Text(ctx.tr('av_reject')),
           ),
         ],
       ),
     );
     controller.dispose();
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
 
     setState(() => _busy.add(r.id));
     try {
       await _service.verify(r.id, approve: false, reason: reason);
       if (!mounted) return;
-      _snack('Permintaan ditolak.');
+      _snack(context.tr('av_rejected'));
       await _load();
     } on ApiException catch (e) {
       if (mounted) _snack(e.message);
@@ -140,72 +140,100 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
   Widget _card(BloodRequest r) {
     final busy = _busy.contains(r.id);
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: scheme.errorContainer,
-                  child: Text(r.bloodLabel,
+            Container(width: 5, color: urgencyColor(context, r.urgency)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        BloodBadge(r.bloodLabel),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(r.patientName,
+                                  style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700)),
+                              Text(
+                                '${context.tr('req_units', {
+                                      'n': r.unitsNeeded
+                                    })} • ${r.hospitalName}',
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        UrgencyBadge(r.urgency),
+                        if (r.neededBy != null)
+                          DueCountdown(neededBy: r.neededBy!),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      context.tr('av_requester', {
+                        'name': '${r.requesterName ?? '-'}'
+                            '${r.requesterPhone != null ? ' (${r.requesterPhone})' : ''}'
+                      }),
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    Text(
+                      '${context.tr('dt_coords')}: ${r.latitude.toStringAsFixed(5)}, ${r.longitude.toStringAsFixed(5)}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    if (r.note != null && r.note!.isNotEmpty)
+                      Text('${context.tr('dt_note')}: ${r.note}',
+                          style: const TextStyle(fontSize: 13)),
+                    Text(
+                      context.tr('av_created',
+                          {'date': formatDateTime(r.createdAt)}),
                       style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: scheme.onErrorContainer)),
+                          fontSize: 12, color: scheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppButton(
+                            label: context.tr('av_reject'),
+                            style: AppButtonStyle.outlined,
+                            onPressed: busy ? null : () => _reject(r),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppButton(
+                            label: context.tr('av_approve'),
+                            icon: Icons.check_rounded,
+                            loading: busy,
+                            onPressed: busy ? null : () => _approve(r),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(r.patientName,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
-                      Text('${r.unitsNeeded} kantong • ${r.hospitalName}'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Pemohon: ${r.requesterName ?? '-'}'
-              '${r.requesterPhone != null ? ' (${r.requesterPhone})' : ''}',
-              style: const TextStyle(fontSize: 13),
-            ),
-            Text(
-              'Koordinat: ${r.latitude.toStringAsFixed(5)}, ${r.longitude.toStringAsFixed(5)}',
-              style: const TextStyle(fontSize: 13),
-            ),
-            if (r.note != null && r.note!.isNotEmpty)
-              Text('Catatan: ${r.note}', style: const TextStyle(fontSize: 13)),
-            Text(
-              'Dibuat ${formatDateTime(r.createdAt)}',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                  onPressed: busy ? null : () => _reject(r),
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: scheme.error),
-                  child: const Text('Tolak'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: busy ? null : () => _approve(r),
-                  child: busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Setujui'),
-                ),
-              ],
+              ),
             ),
           ],
         ),
@@ -214,36 +242,28 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
   }
 
   Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const CardSkeletonList();
     if (_error != null && _items.isEmpty) {
-      return ListView(
-        children: [
-          const SizedBox(height: 120),
-          Text(_error!, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          Center(
-            child: OutlinedButton(
-                onPressed: _load, child: const Text('Coba lagi')),
-          ),
-        ],
-      );
+      return ListView(children: [LoadError(message: _error!, onRetry: _load)]);
     }
     if (_items.isEmpty) {
-      return ListView(
-        children: const [
-          SizedBox(height: 120),
-          Icon(Icons.task_alt, size: 56, color: Colors.grey),
-          SizedBox(height: 12),
-          Text('Tidak ada permintaan yang menunggu verifikasi.',
-              textAlign: TextAlign.center),
-        ],
-      );
+      return ListView(children: [
+        EmptyState(
+          icon: Icons.task_alt_rounded,
+          title: context.tr('av_empty'),
+          message: context.tr('av_empty_msg'),
+        ),
+      ]);
     }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: _items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, i) => _card(_items[i]),
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (_, i) => FadeSlideIn(
+        key: ValueKey(_items[i].id),
+        delay: Duration(milliseconds: 40 * (i > 6 ? 6 : i)),
+        child: _card(_items[i]),
+      ),
     );
   }
 
