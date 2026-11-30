@@ -51,6 +51,36 @@ class ApiClient {
   Future<dynamic> patch(String path, [Map<String, dynamic>? body]) =>
       _send('PATCH', path, body);
 
+  /// Ambil isi berupa teks (mis. file CSV) dari API.
+  Future<String> getText(String path) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}$path');
+    http.Response response;
+    try {
+      response = await _client
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      offline.value = true;
+      throw ApiException(
+          'Server tidak merespons. Pastikan API sudah dijalankan.');
+    } catch (_) {
+      offline.value = true;
+      throw ApiException(
+          'Tidak bisa terhubung ke server. Cek alamat API dan koneksimu.');
+    }
+    offline.value = false;
+    final text = utf8.decode(response.bodyBytes);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return text.startsWith('\uFEFF') ? text.substring(1) : text;
+    }
+    String message = 'Terjadi kesalahan (${response.statusCode}).';
+    try {
+      final data = jsonDecode(text);
+      if (data is Map && data['error'] is String) message = data['error'] as String;
+    } catch (_) {}
+    throw ApiException(message, status: response.statusCode);
+  }
+
   Future<dynamic> _send(
     String method,
     String path, [

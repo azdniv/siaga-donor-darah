@@ -9,7 +9,7 @@ CREATE DATABASE IF NOT EXISTS siaga_donor
 USE siaga_donor;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS notifications, donations, request_matches,
+DROP TABLE IF EXISTS activity_logs, event_rsvps, donor_events, donation_sites, notifications, donations, request_matches,
                      blood_requests, donor_profiles, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -22,6 +22,10 @@ CREATE TABLE users (
   recovery_hash VARCHAR(255) NULL,                       -- hash kode pemulihan kata sandi
   phone         VARCHAR(20),
   role          VARCHAR(10)  NOT NULL DEFAULT 'user',
+  is_blocked    TINYINT(1)   NOT NULL DEFAULT 0,         -- 1 = akun diblokir admin
+  blocked_reason VARCHAR(255) NULL,
+  blocked_at    DATETIME     NULL,
+  last_login_at DATETIME     NULL,
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT chk_users_role CHECK (role IN ('user', 'admin'))
 ) ENGINE = InnoDB;
@@ -166,4 +170,17 @@ CREATE TABLE event_rsvps (
   PRIMARY KEY (event_id, user_id),
   CONSTRAINT fk_rsvp_event FOREIGN KEY (event_id) REFERENCES donor_events(id) ON DELETE CASCADE,
   CONSTRAINT fk_rsvp_user  FOREIGN KEY (user_id)  REFERENCES users(id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- Log aktivitas admin (verifikasi, blokir, ekspor).
+CREATE TABLE activity_logs (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  actor_id    INT NOT NULL,
+  action      VARCHAR(40)  NOT NULL,
+  target_type VARCHAR(20)  NULL,
+  target_id   INT NULL,
+  detail      VARCHAR(255) NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_log_actor FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_log_time (created_at)
 ) ENGINE = InnoDB;

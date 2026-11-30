@@ -9,6 +9,7 @@ import '../widgets/app_widgets.dart';
 import '../widgets/blood_drop.dart';
 import '../widgets/motion.dart';
 import 'achievements_screen.dart';
+import 'admin_users_screen.dart';
 import 'donor_profile_screen.dart';
 import 'education_screen.dart';
 import 'events_screen.dart';
@@ -280,6 +281,18 @@ class ProfileTab extends StatelessWidget {
                     MaterialPageRoute(builder: (_) => const EventsScreen()),
                   ),
                 ),
+                if (user.isAdmin) ...[
+                  const Divider(indent: 70),
+                  _MenuTile(
+                    icon: Icons.admin_panel_settings_outlined,
+                    title: context.tr('menu_users_admin'),
+                    subtitle: context.tr('menu_users_admin_sub'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const AdminUsersScreen()),
+                    ),
+                  ),
+                ],
                 const Divider(indent: 70),
                 _MenuTile(
                   icon: Icons.menu_book_outlined,

@@ -15,6 +15,16 @@ class _Rule {
 }
 
 final List<_Rule> _errorRules = [
+  _Rule(r'Akun diblokir\. Hubungi admin\.', 'sv_account_blocked'),
+  _Rule(r'Alasan blokir wajib diisi', 'sv_block_reason'),
+  _Rule(r'Tidak bisa memblokir akun sendiri', 'sv_block_self'),
+  _Rule(r'Akun admin tidak bisa diblokir', 'sv_block_admin'),
+  _Rule(r'Akun sudah diblokir', 'sv_already_blocked'),
+  _Rule(r'Akun tidak sedang diblokir', 'sv_not_blocked'),
+  _Rule(r'Pengguna tidak ditemukan', 'sv_user_nf'),
+  _Rule(r'blocked harus true/false', 'sv_blocked_bool'),
+  _Rule(r'Jenis laporan tidak dikenal', 'sv_report_unknown'),
+  _Rule(r'Akun tidak ditemukan', 'sv_account_nf'),
   _Rule(r'Token tidak ada', 'sv_token'),
   _Rule(r'Token tidak valid atau kedaluwarsa', 'sv_token'),
   _Rule(r'Hanya admin yang boleh mengakses', 'sv_admin_only'),

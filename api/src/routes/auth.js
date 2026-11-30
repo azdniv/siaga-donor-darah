@@ -67,6 +67,10 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ error: 'Email atau password salah' });
     }
     loginLimiter.reset(key);
+    if (user.is_blocked) {
+      return res.status(403).json({ error: 'Akun diblokir. Hubungi admin.', blocked: true });
+    }
+    await db.query('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
     delete user.password_hash;
     delete user.recovery_hash;
     res.json({ user, token: sign(user) });

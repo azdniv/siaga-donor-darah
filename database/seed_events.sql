@@ -1,3 +1,4 @@
+USE siaga_donor;
 -- Mengganti data lokasi dan acara donor dengan data PMI Surabaya yang asli.
 -- Jalankan SESUDAH migrasi 005_events.sql. Aman diulang; menghapus semua acara dan lokasi lama.
 -- Lokasi donor (data nyata, sumber: situs resmi UDD PMI Kota Surabaya, direktori Kemenkes, pmi.or.id).

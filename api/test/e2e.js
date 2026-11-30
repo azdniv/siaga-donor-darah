@@ -401,7 +401,8 @@ async function main() {
   assert.equal((await call('POST', '/events/99999/rsvp', sari)).status, 404);
   ok('acara donor: daftar, ikut, batal ikut, peserta hanya terlihat admin');
 
-  const ev_evBody = { title: 'Donor Uji', description: 'x', site_id: 1, starts_at: ev_iso(2), ends_at: ev_iso(2, 4), organizer: 'Panitia', quota: 1 };
+  const ev_siteId = (await db.query("SELECT id FROM donation_sites WHERE name = 'UDD PMI Kota Surabaya' ORDER BY id LIMIT 1"))[0].id;
+  const ev_evBody = { title: 'Donor Uji', description: 'x', site_id: ev_siteId, starts_at: ev_iso(2), ends_at: ev_iso(2, 4), organizer: 'Panitia', quota: 1 };
   assert.equal((await call('POST', '/events', sari, ev_evBody)).status, 403);
   assert.equal((await call('POST', '/events', admin, { ...ev_evBody, title: 'ab' })).status, 400);
   assert.equal((await call('POST', '/events', admin, { ...ev_evBody, ends_at: ev_iso(1) })).status, 400, 'selesai sebelum mulai');
@@ -428,7 +429,7 @@ async function main() {
   const ev_upd = await call('PUT', '/events/' + ev_evId, admin, { ...ev_evBody, starts_at: ev_iso(3), ends_at: ev_iso(3, 4), quota: 3 });
   assert.equal(ev_upd.status, 200);
   assert.ok((await call('GET', '/notifications', sari)).body.items.some((n) => n.title === 'Acara donor diperbarui'), 'peserta diberi tahu perubahan jadwal');
-  assert.equal((await call('PUT', '/events/' + ev_evId, admin, { ...ev_evBody, quota: 1, starts_at: ev_iso(3), ends_at: ev_iso(3, 4), site_id: 1 })).status, 200);
+  assert.equal((await call('PUT', '/events/' + ev_evId, admin, { ...ev_evBody, quota: 1, starts_at: ev_iso(3), ends_at: ev_iso(3, 4), site_id: ev_siteId })).status, 200);
   await call('POST', '/events/' + ev_evId + '/rsvp', sari);
   ok('mengubah acara memberi tahu peserta');
 
@@ -443,6 +444,65 @@ async function main() {
   assert.ok(!(await call('GET', '/events', sari)).body.some((e) => e.id === ev_evId), 'acara batal tidak muncul di daftar aktif');
   assert.ok((await call('GET', '/events?past=1', sari)).body.some((e) => e.id === ev_evId), 'acara batal muncul di riwayat');
   ok('membatalkan acara: peserta diberi tahu, tidak bisa diikuti, pindah ke riwayat');
+
+  // --- Manajemen pengguna admin ---
+  assert.equal((await call('GET', '/admin/users', budi)).status, 403);
+  const um_list = await call('GET', '/admin/users?q=sari', admin);
+  assert.equal(um_list.status, 200);
+  assert.ok(um_list.body.items.length >= 1 && um_list.body.items.every((u) => /sari/i.test(u.name + u.email)));
+  assert.equal(um_list.body.items[0].blood_group, 'O+');
+  assert.ok(!('password_hash' in um_list.body.items[0]), 'hash tidak bocor');
+  const um_all = await call('GET', '/admin/users?role=admin', admin);
+  assert.ok(um_all.body.items.every((u) => u.role === 'admin'));
+  const um_sari = um_list.body.items[0].id;
+  const um_detail = await call('GET', '/admin/users/' + um_sari, admin);
+  assert.equal(um_detail.status, 200);
+  assert.equal(typeof um_detail.body.summary.donations, 'number');
+  assert.equal((await call('GET', '/admin/users/99999', admin)).status, 404);
+  ok('daftar & detail pengguna: hanya admin, filter jalan, data sensitif tidak bocor');
+
+  const um_adminId = (await call('GET', '/admin/users?role=admin', admin)).body.items[0].id;
+  assert.equal((await call('PATCH', '/admin/users/' + um_sari + '/block', budi, { blocked: true, reason: 'tes' })).status, 403);
+  assert.equal((await call('PATCH', '/admin/users/' + um_sari + '/block', admin, { blocked: true })).status, 400, 'alasan wajib');
+  assert.equal((await call('PATCH', '/admin/users/' + um_adminId + '/block', admin, { blocked: true, reason: 'diri sendiri' })).status, 400);
+  const um_baruId = (await call('GET', '/admin/users?q=baru@siaga', admin)).body.items[0].id;
+  const um_reqBaru = await call('POST', '/requests', baru, { patient_name: 'Pasien Blokir', blood_type: 'O', rhesus: '+', units_needed: 1, hospital_name: 'RS Uji', latitude: -7.26, longitude: 112.75 });
+  assert.equal(um_reqBaru.status, 201);
+  const um_blk = await call('PATCH', '/admin/users/' + um_baruId + '/block', admin, { blocked: true, reason: 'Data palsu' });
+  assert.equal(um_blk.status, 200);
+  assert.equal(um_blk.body.requests_closed, 1, 'permintaan terbuka ikut ditutup');
+  assert.equal((await call('GET', '/auth/me', baru)).status, 403, 'token lama langsung ditolak');
+  const um_loginBlocked = await call('POST', '/auth/login', null, { email: 'baru@siaga.test', password: 'abcdef' });
+  assert.equal(um_loginBlocked.status, 403);
+  assert.equal(um_loginBlocked.body.blocked, true);
+  assert.equal((await call('PATCH', '/admin/users/' + um_baruId + '/block', admin, { blocked: true, reason: 'lagi' })).status, 409);
+  assert.equal((await call('GET', '/admin/users?status=blocked', admin)).body.items.some((u) => u.id === um_baruId && u.blocked_reason === 'Data palsu'), true);
+  ok('blokir akun: alasan wajib, admin tak bisa diblokir, token lama & login ditolak, permintaan terbuka ditutup');
+  assert.equal((await call('PATCH', '/admin/users/' + um_baruId + '/block', admin, { blocked: false })).status, 200);
+  assert.equal((await call('GET', '/auth/me', baru)).status, 200, 'akun bisa dipakai lagi setelah dibuka');
+  ok('buka blokir mengembalikan akses');
+
+  const um_logs = await call('GET', '/admin/logs', admin);
+  assert.equal(um_logs.status, 200);
+  const um_actions = um_logs.body.map((l) => l.action);
+  assert.ok(um_actions.includes('user_blocked') && um_actions.includes('user_unblocked') && um_actions.includes('request_approved'));
+  assert.equal((await call('GET', '/admin/logs', budi)).status, 403);
+  ok('log aktivitas admin mencatat verifikasi dan blokir');
+
+  const um_csvRes = await fetch(base + '/admin/export/requests', { headers: { Authorization: `Bearer ${admin}` } });
+  assert.equal(um_csvRes.status, 200);
+  assert.match(um_csvRes.headers.get('content-type'), /text\/csv/);
+  const um_bytes = Buffer.from(await um_csvRes.arrayBuffer());
+  assert.deepEqual([...um_bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'BOM UTF-8 untuk Excel');
+  const um_csv = um_bytes.toString('utf8');
+  assert.ok(um_csv.startsWith('\uFEFFID,Dibuat,Pasien'), 'header CSV');
+  assert.ok(um_csv.split('\r\n').length > 3);
+  const um_usersCsv = await (await fetch(base + '/admin/export/users', { headers: { Authorization: `Bearer ${admin}` } })).text();
+  assert.ok(!/\$2[aby]\$/.test(um_usersCsv), 'hash tidak ikut diekspor');
+  assert.equal((await fetch(base + '/admin/export/users', { headers: { Authorization: `Bearer ${budi}` } })).status, 403);
+  assert.equal((await fetch(base + '/admin/export/xyz', { headers: { Authorization: `Bearer ${admin}` } })).status, 404);
+  assert.equal((await fetch(base + '/admin/export/donations', { headers: { Authorization: `Bearer ${admin}` } })).status, 200);
+  ok('ekspor CSV: pengguna/permintaan/donasi, hanya admin, tanpa hash sandi');
 
   // --- Statistik admin ---
   const stats = await call('GET', '/admin/stats', admin);

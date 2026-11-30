@@ -11,3 +11,4 @@ frontend/.packages
 
 .idea/
 frontend/devtools_options.yaml
+.vscode/
