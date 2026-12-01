@@ -4,27 +4,67 @@ const db = require('../db');
 const { HttpError } = require('../errors');
 const { auth, requireAdmin } = require('../middleware/auth');
 const { activateRequest } = require('../services/dispatch');
+const { canDonate, isPastDonationInterval } = require('../services/matching');
 const { logActivity, toCsv } = require('../services/activity');
 
 router.use(auth, requireAdmin);
 
-// Daftar permintaan, bisa difilter ?status=pending_verification
+// Daftar permintaan. Filter: ?status=  ?group=pending|approved|rejected  ?urgency=  ?q=pasien/RS/pemohon
 router.get('/requests', async (req, res, next) => {
   try {
+    const where = [];
     const params = [];
-    let where = '';
     if (req.query.status) {
+      where.push('r.status = ?');
       params.push(req.query.status);
-      where = 'WHERE r.status = ?';
     }
+    if (req.query.group === 'pending') where.push("r.status = 'pending_verification'");
+    if (req.query.group === 'approved') where.push("r.verified_at IS NOT NULL AND r.status <> 'rejected'");
+    if (req.query.group === 'rejected') where.push("r.status = 'rejected'");
+    if (['critical', 'urgent', 'normal'].includes(req.query.urgency)) {
+      where.push('r.urgency = ?');
+      params.push(req.query.urgency);
+    }
+    const q = String(req.query.q || '').trim();
+    if (q) {
+      where.push('(r.patient_name LIKE ? OR r.hospital_name LIKE ? OR u.name LIKE ?)');
+      params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    }
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 300);
     const rows = await db.query(
-      `SELECT r.*, u.name AS requester_name, u.phone AS requester_phone
-         FROM blood_requests r JOIN users u ON u.id = r.requester_id
-         ${where}
-        ORDER BY FIELD(r.urgency, 'critical', 'urgent', 'normal'), r.created_at DESC, r.id DESC`,
-      params
+      `SELECT r.*, u.name AS requester_name, u.phone AS requester_phone, v.name AS verifier_name,
+              (SELECT COUNT(*) FROM request_matches m WHERE m.request_id = r.id AND m.status IN ('accepted','donated')) AS accepted_count
+         FROM blood_requests r
+         JOIN users u ON u.id = r.requester_id
+         LEFT JOIN users v ON v.id = r.verified_by
+         ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+        ORDER BY ${req.query.group === 'pending' || !req.query.group ? "FIELD(r.urgency, 'critical', 'urgent', 'normal')," : ''} r.created_at DESC, r.id DESC
+        LIMIT ?`,
+      [...params, limit]
     );
     res.json(rows);
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Jumlah permintaan per kelompok verifikasi (untuk lencana tab).
+router.get('/requests-summary', async (req, res, next) => {
+  try {
+    const r = await db.query(
+      `SELECT SUM(status = 'pending_verification') AS pending,
+              SUM(verified_at IS NOT NULL AND status <> 'rejected') AS approved,
+              SUM(status = 'rejected') AS rejected,
+              SUM(status = 'pending_verification' AND urgency = 'critical') AS pending_critical
+         FROM blood_requests`
+    );
+    const row = r[0];
+    res.json({
+      pending: Number(row.pending || 0),
+      approved: Number(row.approved || 0),
+      rejected: Number(row.rejected || 0),
+      pending_critical: Number(row.pending_critical || 0),
+    });
   } catch (e) {
     next(e);
   }
@@ -74,20 +114,123 @@ router.patch('/requests/:id/verify', async (req, res, next) => {
   }
 });
 
-// Statistik ringkas untuk dashboard admin.
+// Statistik dashboard. ?period=7|30|all (default 30). Mengisi juga field lama agar kompatibel.
 router.get('/stats', async (req, res, next) => {
   try {
-    const byStatus = await db.query('SELECT status, COUNT(*) AS total FROM blood_requests GROUP BY status');
+    const period = ['7', '30', 'all'].includes(String(req.query.period)) ? String(req.query.period) : '30';
+    const since = period === 'all' ? null : Number(period);
+    const sinceSql = since ? `AND r.created_at >= DATE_SUB(NOW(), INTERVAL ${since} DAY)` : '';
+    const sinceReq = since ? `WHERE created_at >= DATE_SUB(NOW(), INTERVAL ${since} DAY)` : '';
+
+    const byStatus = await db.query(`SELECT status, COUNT(*) AS total FROM blood_requests ${sinceReq} GROUP BY status`);
+    const byUrgency = await db.query(`SELECT urgency, COUNT(*) AS total FROM blood_requests ${sinceReq} GROUP BY urgency`);
     const donorsByType = await db.query(
-      `SELECT CONCAT(blood_type, rhesus) AS golongan, COUNT(*) AS total
+      `SELECT COALESCE(CONCAT(blood_type, rhesus), 'Belum tahu') AS golongan, COUNT(*) AS total
          FROM donor_profiles GROUP BY blood_type, rhesus ORDER BY golongan`
     );
     const totals = await db.query(
       `SELECT (SELECT COUNT(*) FROM users) AS users,
+              (SELECT COUNT(*) FROM users WHERE is_blocked = 1) AS blocked,
               (SELECT COUNT(*) FROM donor_profiles WHERE is_available = 1) AS donors_available,
-              (SELECT COUNT(*) FROM donations) AS donations`
+              (SELECT COUNT(*) FROM donations) AS donations,
+              (SELECT COUNT(*) FROM blood_requests ${sinceReq}) AS requests`
     );
-    res.json({ requests_by_status: byStatus, donors_by_blood_type: donorsByType, totals: totals[0] });
+
+    // Tren harian (isi hari kosong dengan 0).
+    const days = since || 30;
+    const reqDays = await db.query(
+      `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS d, COUNT(*) AS n FROM blood_requests
+        WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY) GROUP BY d`, [days - 1]);
+    const donDays = await db.query(
+      `SELECT DATE_FORMAT(donated_at, '%Y-%m-%d') AS d, COUNT(*) AS n FROM donations
+        WHERE donated_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY) GROUP BY d`, [days - 1]);
+    const rMap = new Map(reqDays.map((x) => [x.d, Number(x.n)]));
+    const dMap = new Map(donDays.map((x) => [x.d, Number(x.n)]));
+    const trend = [];
+    const today = new Date();
+    for (let i = days - 1; i >= 0; i--) {
+      const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      trend.push({ date: key, requests: rMap.get(key) || 0, donations: dMap.get(key) || 0 });
+    }
+
+    // Tingkat pemenuhan: dari permintaan yang sudah selesai prosesnya (terpenuhi vs kedaluwarsa).
+    const st = Object.fromEntries(byStatus.map((x) => [x.status, Number(x.total)]));
+    const closed = (st.fulfilled || 0) + (st.expired || 0);
+    const fulfillmentRate = closed ? Math.round(((st.fulfilled || 0) / closed) * 100) : null;
+
+    // Rata-rata menit dari verifikasi sampai penyanggup pertama.
+    const resp = await db.query(
+      `SELECT AVG(TIMESTAMPDIFF(MINUTE, x.verified_at, x.first_accept)) AS minutes FROM (
+         SELECT r.verified_at, MIN(m.responded_at) AS first_accept
+           FROM blood_requests r JOIN request_matches m ON m.request_id = r.id AND m.status IN ('accepted','donated')
+          WHERE r.verified_at IS NOT NULL ${sinceSql}
+          GROUP BY r.id) x WHERE x.first_accept >= x.verified_at`
+    );
+    const avgResponse = resp[0].minutes === null ? null : Math.round(Number(resp[0].minutes));
+
+    // Kekurangan golongan: kebutuhan kantong dari permintaan yang masih berjalan vs pendonor kompatibel yang siap.
+    const demand = await db.query(
+      `SELECT blood_type, rhesus, SUM(units_needed) AS units, COUNT(*) AS requests FROM blood_requests
+        WHERE status IN ('pending_verification', 'active') GROUP BY blood_type, rhesus`
+    );
+    const donors = await db.query(
+      `SELECT blood_type, rhesus, last_donation_date FROM donor_profiles
+        WHERE is_available = 1 AND blood_type IS NOT NULL`
+    );
+    const ready = donors.filter((d) => isPastDonationInterval(d.last_donation_date));
+    const groups = [];
+    for (const t of ['A', 'B', 'AB', 'O']) for (const rh of ['+', '-']) groups.push({ blood_type: t, rhesus: rh });
+    const shortage = groups.map((g) => {
+      const dm = demand.find((x) => x.blood_type === g.blood_type && x.rhesus === g.rhesus);
+      const units = dm ? Number(dm.units) : 0;
+      const supply = ready.filter((d) => canDonate(d, g)).length;
+      return { golongan: `${g.blood_type}${g.rhesus}`, demand_units: units, requests: dm ? Number(dm.requests) : 0, compatible_donors: supply,
+               gap: units - supply };
+    }).sort((x, y) => y.gap - x.gap || y.demand_units - x.demand_units);
+
+    res.json({
+      period,
+      requests_by_status: byStatus,
+      requests_by_urgency: byUrgency,
+      donors_by_blood_type: donorsByType,
+      totals: totals[0],
+      trend,
+      fulfillment_rate: fulfillmentRate,
+      avg_response_minutes: avgResponse,
+      shortage,
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Ringkasan "hari ini" untuk beranda admin.
+router.get('/overview', async (req, res, next) => {
+  try {
+    const c = await db.query(
+      `SELECT (SELECT COUNT(*) FROM blood_requests WHERE status = 'pending_verification') AS pending,
+              (SELECT COUNT(*) FROM blood_requests WHERE status = 'pending_verification' AND urgency = 'critical') AS pending_critical,
+              (SELECT COUNT(*) FROM blood_requests WHERE status = 'active') AS active,
+              (SELECT COUNT(*) FROM blood_requests WHERE status = 'active' AND urgency = 'critical') AS active_critical,
+              (SELECT COUNT(*) FROM users WHERE created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)) AS new_users_24h,
+              (SELECT COUNT(*) FROM donations WHERE donated_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)) AS donations_7d,
+              (SELECT COUNT(*) FROM users WHERE is_blocked = 1) AS blocked,
+              (SELECT COUNT(*) FROM donor_events WHERE starts_at >= NOW()) AS upcoming_events`
+    );
+    const oldest = await db.query(
+      `SELECT r.id, r.patient_name, r.urgency, r.hospital_name, r.blood_type, r.rhesus,
+              TIMESTAMPDIFF(MINUTE, r.created_at, NOW()) AS waiting_minutes
+         FROM blood_requests r WHERE r.status = 'pending_verification'
+        ORDER BY FIELD(r.urgency, 'critical', 'urgent', 'normal'), r.created_at ASC LIMIT 3`
+    );
+    const logs = await db.query(
+      `SELECT l.id, l.action, l.detail, l.created_at, u.name AS actor_name
+         FROM activity_logs l JOIN users u ON u.id = l.actor_id ORDER BY l.id DESC LIMIT 5`
+    );
+    const out = {};
+    for (const [k, v] of Object.entries(c[0])) out[k] = Number(v || 0);
+    res.json({ ...out, oldest_pending: oldest, recent_activity: logs });
   } catch (e) {
     next(e);
   }

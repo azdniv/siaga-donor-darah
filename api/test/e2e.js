@@ -25,23 +25,23 @@ async function main() {
     });
     return { status: res.status, body: await res.json() };
   };
-  const login = async (email, password = 'password123') => {
+  const login = async (email, password = '12345678') => {
     const r = await call('POST', '/auth/login', null, { email, password });
     assert.equal(r.status, 200, `login ${email}`);
     return r.body.token;
   };
 
-  const admin = await login('admin@siaga.test', 'admin123');
-  const budi = await login('budi@siaga.test');
-  const sari = await login('sari@siaga.test');   // O+, ~1 km
-  const dimas = await login('dimas@siaga.test'); // A+, masih masa jeda
-  const lina = await login('lina@siaga.test');   // O-, ~5.3 km
+  const admin = await login('admin@siagadarah.id', 'admin123');
+  const budi = await login('raka@siagadarah.id');
+  const sari = await login('nayla@siagadarah.id');   // O+, ~1 km
+  const dimas = await login('arya@siagadarah.id'); // A+, masih masa jeda
+  const lina = await login('keysha@siagadarah.id');   // O-, ~5.3 km
 
   // --- Autentikasi & validasi ---
-  assert.equal((await call('POST', '/auth/login', null, { email: 'budi@siaga.test', password: 'salah' })).status, 401);
+  assert.equal((await call('POST', '/auth/login', null, { email: 'raka@siagadarah.id', password: 'salah' })).status, 401);
   assert.equal((await call('GET', '/auth/me')).status, 401);
   assert.equal((await call('POST', '/auth/register', null, { email: 'x@y.z' })).status, 400);
-  assert.equal((await call('POST', '/auth/register', null, { name: 'Dup', email: 'budi@siaga.test', password: 'abcdef' })).status, 409);
+  assert.equal((await call('POST', '/auth/register', null, { name: 'Dup', email: 'raka@siagadarah.id', password: 'abcdef' })).status, 409);
   ok('login salah / tanpa token / validasi register / email ganda ditolak');
 
   const reg = await call('POST', '/auth/register', null, { name: 'Baru', email: 'baru@siaga.test', password: 'abcdef' });
@@ -445,11 +445,27 @@ async function main() {
   assert.ok((await call('GET', '/events?past=1', sari)).body.some((e) => e.id === ev_evId), 'acara batal muncul di riwayat');
   ok('membatalkan acara: peserta diberi tahu, tidak bisa diikuti, pindah ke riwayat');
 
+  // --- Ganti email ---
+  const em_a = await call('POST', '/auth/register', null, { name: 'Ganti Email', email: 'gantiemail@siaga.test', password: 'abcdef' });
+  const em_tok = em_a.body.token;
+  assert.equal((await call('PATCH', '/auth/email', null, { email: 'x@y.id', password: 'abcdef' })).status, 401);
+  assert.equal((await call('PATCH', '/auth/email', em_tok, { email: 'x@y.id' })).status, 400, 'password wajib');
+  assert.equal((await call('PATCH', '/auth/email', em_tok, { email: 'bukan-email', password: 'abcdef' })).status, 400);
+  assert.equal((await call('PATCH', '/auth/email', em_tok, { email: 'baru@siagadarah.id', password: 'salah' })).status, 403);
+  assert.equal((await call('PATCH', '/auth/email', em_tok, { email: 'GantiEmail@siaga.test', password: 'abcdef' })).status, 400, 'sama dengan lama');
+  assert.equal((await call('PATCH', '/auth/email', em_tok, { email: 'raka@siagadarah.id', password: 'abcdef' })).status, 409, 'dipakai orang lain');
+  const em_ok = await call('PATCH', '/auth/email', em_tok, { email: ' Email.Baru@siagadarah.id ', password: 'abcdef' });
+  assert.equal(em_ok.status, 200);
+  assert.equal(em_ok.body.email, 'email.baru@siagadarah.id');
+  assert.equal((await call('POST', '/auth/login', null, { email: 'gantiemail@siaga.test', password: 'abcdef' })).status, 401, 'email lama tidak berlaku');
+  assert.equal((await call('POST', '/auth/login', null, { email: 'email.baru@siagadarah.id', password: 'abcdef' })).status, 200);
+  ok('ganti email: butuh sandi, format dicek, tidak boleh bentrok, login pakai email baru');
+
   // --- Manajemen pengguna admin ---
   assert.equal((await call('GET', '/admin/users', budi)).status, 403);
-  const um_list = await call('GET', '/admin/users?q=sari', admin);
+  const um_list = await call('GET', '/admin/users?q=nayla', admin);
   assert.equal(um_list.status, 200);
-  assert.ok(um_list.body.items.length >= 1 && um_list.body.items.every((u) => /sari/i.test(u.name + u.email)));
+  assert.ok(um_list.body.items.length >= 1 && um_list.body.items.every((u) => /nayla/i.test(u.name + u.email)));
   assert.equal(um_list.body.items[0].blood_group, 'O+');
   assert.ok(!('password_hash' in um_list.body.items[0]), 'hash tidak bocor');
   const um_all = await call('GET', '/admin/users?role=admin', admin);
@@ -465,7 +481,7 @@ async function main() {
   assert.equal((await call('PATCH', '/admin/users/' + um_sari + '/block', budi, { blocked: true, reason: 'tes' })).status, 403);
   assert.equal((await call('PATCH', '/admin/users/' + um_sari + '/block', admin, { blocked: true })).status, 400, 'alasan wajib');
   assert.equal((await call('PATCH', '/admin/users/' + um_adminId + '/block', admin, { blocked: true, reason: 'diri sendiri' })).status, 400);
-  const um_baruId = (await call('GET', '/admin/users?q=baru@siaga', admin)).body.items[0].id;
+  const um_baruId = (await call('GET', '/admin/users?q=baru@siaga.test', admin)).body.items[0].id;
   const um_reqBaru = await call('POST', '/requests', baru, { patient_name: 'Pasien Blokir', blood_type: 'O', rhesus: '+', units_needed: 1, hospital_name: 'RS Uji', latitude: -7.26, longitude: 112.75 });
   assert.equal(um_reqBaru.status, 201);
   const um_blk = await call('PATCH', '/admin/users/' + um_baruId + '/block', admin, { blocked: true, reason: 'Data palsu' });
@@ -503,6 +519,48 @@ async function main() {
   assert.equal((await fetch(base + '/admin/export/xyz', { headers: { Authorization: `Bearer ${admin}` } })).status, 404);
   assert.equal((await fetch(base + '/admin/export/donations', { headers: { Authorization: `Bearer ${admin}` } })).status, 200);
   ok('ekspor CSV: pengguna/permintaan/donasi, hanya admin, tanpa hash sandi');
+
+  // --- Statistik admin v2, ringkasan, daftar verifikasi ---
+  assert.equal((await call('GET', '/admin/overview', budi)).status, 403);
+  const v2_ov = await call('GET', '/admin/overview', admin);
+  assert.equal(v2_ov.status, 200);
+  for (const k of ['pending', 'active', 'new_users_24h', 'blocked', 'upcoming_events']) assert.equal(typeof v2_ov.body[k], 'number', k);
+  assert.ok(Array.isArray(v2_ov.body.recent_activity) && Array.isArray(v2_ov.body.oldest_pending));
+  const v2_st = await call('GET', '/admin/stats?period=7', admin);
+  assert.equal(v2_st.status, 200);
+  assert.equal(v2_st.body.period, '7');
+  assert.equal(v2_st.body.trend.length, 7);
+  assert.equal(v2_st.body.shortage.length, 8);
+  assert.ok(v2_st.body.shortage.every((x) => typeof x.gap === 'number' && typeof x.golongan === 'string'));
+  assert.ok(Array.isArray(v2_st.body.requests_by_urgency));
+  assert.equal((await call('GET', '/admin/stats?period=all', admin)).body.trend.length, 30);
+  assert.equal((await call('GET', '/admin/stats?period=ngawur', admin)).body.period, '30', 'periode tak dikenal -> 30');
+  const v2_sum = await call('GET', '/admin/requests-summary', admin);
+  assert.equal(v2_sum.status, 200);
+  assert.equal(typeof v2_sum.body.pending, 'number');
+  const v2_app = await call('GET', '/admin/requests?group=approved', admin);
+  assert.ok(v2_app.body.length >= 1 && v2_app.body.every((r) => r.verified_at && r.status !== 'rejected'));
+  assert.ok('verifier_name' in v2_app.body[0] && 'accepted_count' in v2_app.body[0]);
+  assert.equal((await call('GET', '/admin/requests?q=zzz-tidak-ada', admin)).body.length, 0);
+  assert.ok((await call('GET', '/admin/requests?urgency=critical', admin)).body.every((r) => r.urgency === 'critical'));
+  ok('statistik admin v2 (periode, tren, kekurangan golongan), ringkasan, dan daftar verifikasi per kelompok');
+
+  // --- Pendonor belum tahu golongan darah ---
+  const ub_reg = await call('POST', '/auth/register', null, { name: 'Belum Tahu', email: 'belumtahu@siaga.test', password: 'abcdef' });
+  const ub_tok = ub_reg.body.token;
+  const ub_put = await call('PUT', '/donors/me', ub_tok, { blood_type: null, rhesus: null, latitude: -7.2575, longitude: 112.7521 });
+  assert.equal(ub_put.status, 200);
+  assert.equal(ub_put.body.blood_type, null);
+  assert.equal((await call('PUT', '/donors/me', ub_tok, { blood_type: 'A', rhesus: null, latitude: -7.25, longitude: 112.75 })).status, 400, 'setengah kosong ditolak');
+  const ub_req = await call('POST', '/requests', budi, { patient_name: 'Pasien Uji', blood_type: 'O', rhesus: '-', units_needed: 1, hospital_name: 'RS Uji', latitude: -7.2575, longitude: 112.7521 });
+  assert.equal(ub_req.status, 201);
+  const ub_ver = await call('PATCH', `/admin/requests/${ub_req.body.id}/verify`, admin, { approve: true });
+  assert.equal(ub_ver.status, 200);
+  assert.equal((await call('GET', '/donors/me/invitations', ub_tok)).body.length, 0, 'yang belum tahu golongan tidak diundang');
+  assert.ok((await call('GET', '/admin/stats', admin)).body.donors_by_blood_type.some((x) => x.golongan === 'Belum tahu'));
+  const ub_me = await call('GET', '/auth/me', ub_tok);
+  assert.equal(ub_me.body.donor_profile.blood_type, null);
+  ok('belum tahu golongan: profil tersimpan, tidak diundang, tampil di statistik');
 
   // --- Statistik admin ---
   const stats = await call('GET', '/admin/stats', admin);

@@ -73,12 +73,11 @@ class ProfileTab extends StatelessWidget {
       context: context,
       title: context.tr('menu_language'),
       options: [
-        ('system', context.tr('lang_system')),
         ('id', context.tr('lang_id')),
         ('en', context.tr('lang_en')),
       ],
-      current: settings.localeCode ?? 'system',
-      onSelected: (v) => settings.setLocaleCode(v == 'system' ? null : v),
+      current: settings.localeCode,
+      onSelected: (v) => settings.setLocaleCode(v),
     );
   }
 
@@ -88,16 +87,12 @@ class ProfileTab extends StatelessWidget {
       context: context,
       title: context.tr('menu_theme'),
       options: [
-        ('system', context.tr('theme_system')),
         ('light', context.tr('theme_light')),
         ('dark', context.tr('theme_dark')),
       ],
       current: settings.themeMode.name,
-      onSelected: (v) => settings.setThemeMode(switch (v) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      }),
+      onSelected: (v) =>
+          settings.setThemeMode(v == 'dark' ? ThemeMode.dark : ThemeMode.light),
     );
   }
 
@@ -232,7 +227,7 @@ class ProfileTab extends StatelessWidget {
                           _Tag(user.isAdmin
                               ? context.tr('role_admin')
                               : context.tr('role_user')),
-                          if (profile != null) _Tag(profile.bloodLabel),
+                          if (profile != null && profile.bloodKnown) _Tag(profile.bloodLabel),
                         ],
                       ),
                     ],
@@ -293,15 +288,18 @@ class ProfileTab extends StatelessWidget {
                     ),
                   ),
                 ],
-                const Divider(indent: 70),
-                _MenuTile(
-                  icon: Icons.menu_book_outlined,
-                  title: context.tr('menu_edu'),
-                  subtitle: context.tr('menu_edu_sub'),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const EducationScreen()),
+                if (!user.isAdmin) ...[
+                  const Divider(indent: 70),
+                  _MenuTile(
+                    icon: Icons.menu_book_outlined,
+                    title: context.tr('menu_edu'),
+                    subtitle: context.tr('menu_edu_sub'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const EducationScreen()),
+                    ),
                   ),
-                ),
+                ],
                 const Divider(indent: 70),
                 _MenuTile(
                   icon: Icons.manage_accounts_outlined,

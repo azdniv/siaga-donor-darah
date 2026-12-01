@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 import 'blood_drop.dart';
+import 'hero_decor.dart';
 import 'motion.dart';
 
 enum AppButtonStyle { filled, tonal, outlined }
@@ -89,12 +90,16 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? color;
 
+  /// Bayangan lembut agar kartu terlihat melayang (mis. kartu form di atas hero).
+  final bool lifted;
+
   const AppCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.color,
+    this.lifted = false,
   });
 
   @override
@@ -113,7 +118,21 @@ class AppCard extends StatelessWidget {
               child: Padding(padding: padding, child: child),
             ),
     );
-    return onTap == null ? card : PressScale(scale: 0.97, child: card);
+    final out = onTap == null ? card : PressScale(scale: 0.97, child: card);
+    if (!lifted) return out;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.10),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: out,
+    );
   }
 }
 
@@ -267,59 +286,73 @@ class AuthHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final top = MediaQuery.paddingOf(context).top;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(20, top + 8, 20, compact ? 48 : 64),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [palette.heroStart, palette.heroEnd],
-        ),
-        borderRadius:
-            const BorderRadius.vertical(bottom: Radius.circular(36)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              if (showBack)
-                IconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.arrow_back_rounded,
-                      color: Colors.white),
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
+      child: SizedBox(
+        width: double.infinity,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [palette.heroStart, palette.heroEnd],
+                  ),
                 ),
-              const Spacer(),
-              const LanguageToggle(),
-            ],
-          ),
-          SizedBox(height: compact ? 4 : 16),
-          FadeSlideIn(
-            child: SiagaLogo(
-              size: compact ? 64 : 92,
-              pulse: palette.heroStart,
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            context.tr('app_name'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
+            const Positioned.fill(child: HeroDecor()),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, top + 8, 20, compact ? 48 : 64),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      if (showBack)
+                        IconButton(
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.arrow_back_rounded,
+                              color: Colors.white),
+                        ),
+                      const Spacer(),
+                      const ThemeToggle(),
+                      const SizedBox(width: 8),
+                      const LanguageToggle(),
+                    ],
+                  ),
+                  SizedBox(height: compact ? 4 : 16),
+                  FadeSlideIn(
+                    child: SiagaLogo(
+                      size: compact ? 64 : 92,
+                      pulse: palette.heroStart,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    context.tr('app_name'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    context.tr('tagline'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            context.tr('tagline'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 14,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

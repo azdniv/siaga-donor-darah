@@ -5,6 +5,7 @@ import '../l10n/strings.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_client.dart';
 import '../widgets/app_widgets.dart';
+import '../widgets/hero_decor.dart';
 import '../widgets/motion.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
@@ -66,6 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: FadeSlideIn(
                     delay: const Duration(milliseconds: 120),
                     child: AppCard(
+                      lifted: true,
                       padding: const EdgeInsets.all(22),
                       child: Form(
                         key: _formKey,
@@ -188,6 +190,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
+            ),
+            Transform.translate(
+              offset: const Offset(0, -14),
+              child: const HowItWorksStrip(),
             ),
           ],
         ),

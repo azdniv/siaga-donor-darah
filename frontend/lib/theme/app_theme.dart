@@ -55,6 +55,9 @@ class AppTheme {
 
   static const Color brand = Color(0xFFFF2D3A);
 
+  /// Merah yang sedikit lebih dalam untuk tombol dan teks kecil (kontras lebih baik).
+  static const Color brandDeep = Color(0xFFE11D2A);
+
   static ThemeData light() => _build(Brightness.light);
 
   static ThemeData dark() => _build(Brightness.dark);
@@ -76,7 +79,7 @@ class AppTheme {
             outlineVariant: const Color(0xFF4A3D3E),
           )
         : seeded.copyWith(
-            primary: brand,
+            primary: brandDeep,
             onPrimary: Colors.white,
             primaryContainer: const Color(0xFFFFE5E7),
             onPrimaryContainer: const Color(0xFF5C0A10),
@@ -178,6 +181,14 @@ class AppTheme {
               borderRadius: BorderRadius.circular(12)),
           textStyle: const TextStyle(fontWeight: FontWeight.w600),
         ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        elevation: 3,
+        extendedTextStyle:
+            const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 70,

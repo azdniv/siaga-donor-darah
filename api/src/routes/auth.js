@@ -111,6 +111,30 @@ router.patch('/me', auth, async (req, res, next) => {
   }
 });
 
+// Ganti email (butuh kata sandi). Email hanya dipakai sebagai ID login.
+router.patch('/email', auth, async (req, res, next) => {
+  try {
+    const { password } = req.body;
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!password) return res.status(400).json({ error: 'password wajib diisi' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 150) {
+      return res.status(400).json({ error: 'Format email tidak valid' });
+    }
+    const rows = await db.query('SELECT password_hash, email FROM users WHERE id = ?', [req.user.id]);
+    if (!rows.length) return res.status(404).json({ error: 'User tidak ditemukan' });
+    if (!(await bcrypt.compare(password, rows[0].password_hash))) {
+      return res.status(403).json({ error: 'Password saat ini salah' });
+    }
+    if (rows[0].email === email) return res.status(400).json({ error: 'Email baru sama dengan yang lama' });
+    await db.query('UPDATE users SET email = ? WHERE id = ?', [email, req.user.id]);
+    const out = await db.query('SELECT id, name, email, phone, role FROM users WHERE id = ?', [req.user.id]);
+    res.json(out[0]);
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Email sudah terdaftar' });
+    next(e);
+  }
+});
+
 // Ganti kata sandi (butuh kata sandi lama).
 router.post('/change-password', auth, async (req, res, next) => {
   try {

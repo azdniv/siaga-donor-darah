@@ -9,14 +9,6 @@ const pool = mysql.createPool({
   timezone: 'Z',            // DATETIME dibaca/ditulis sebagai UTC
   dateStrings: ['DATE'],    // kolom DATE jadi 'YYYY-MM-DD'
   decimalNumbers: true,     // DECIMAL jadi angka, bukan string
-  // Kolom TINYINT(1) (is_available, is_read) dikirim sebagai true/false, bukan 1/0.
-  typeCast: (field, next) => {
-    if (field.type === 'TINY' && field.length === 1) {
-      const v = field.string();
-      return v === null ? null : v === '1';
-    }
-    return next();
-  },
 });
 
 // Semua koneksi memakai UTC supaya NOW()/CURDATE() konsisten.

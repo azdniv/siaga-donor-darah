@@ -24,6 +24,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
 
   String? _bloodType;
   String? _rhesus;
+  bool _bloodUnknown = false;
   bool _available = true;
   DateTime? _lastDonation;
 
@@ -38,6 +39,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
     if (profile != null) {
       _bloodType = profile.bloodType;
       _rhesus = profile.rhesus;
+      _bloodUnknown = !profile.bloodKnown;
       _available = profile.isAvailable;
       _lastDonation = profile.lastDonationDate;
       _latCtrl.text = profile.latitude.toString();
@@ -93,7 +95,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_bloodType == null || _rhesus == null) {
+    if (!_bloodUnknown && (_bloodType == null || _rhesus == null)) {
       setState(() => _error = context.tr('dp_pick_blood'));
       return;
     }
@@ -110,8 +112,8 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
     });
     try {
       await api.put('/donors/me', {
-        'blood_type': _bloodType,
-        'rhesus': _rhesus,
+        'blood_type': _bloodUnknown ? null : _bloodType,
+        'rhesus': _bloodUnknown ? null : _rhesus,
         'latitude': parseCoordinate(_latCtrl.text),
         'longitude': parseCoordinate(_lngCtrl.text),
         'is_available': _available,
@@ -188,18 +190,55 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _label('dp_blood_type'),
-                  _choices(['A', 'B', 'AB', 'O'], _bloodType,
-                      (v) => setState(() => _bloodType = v)),
-                  const SizedBox(height: 20),
-                  _label('dp_rhesus'),
-                  _choices(
-                    ['+', '-'],
-                    _rhesus,
-                    (v) => setState(() => _rhesus = v),
-                    label: (v) => v == '+'
-                        ? context.tr('dp_positive')
-                        : context.tr('dp_negative'),
+                  if (!_bloodUnknown) ...[
+                    _choices(['A', 'B', 'AB', 'O'], _bloodType,
+                        (v) => setState(() => _bloodType = v)),
+                    const SizedBox(height: 20),
+                    _label('dp_rhesus'),
+                    _choices(
+                      ['+', '-'],
+                      _rhesus,
+                      (v) => setState(() => _rhesus = v),
+                      label: (v) => v == '+'
+                          ? context.tr('dp_positive')
+                          : context.tr('dp_negative'),
+                    ),
+                  ],
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _bloodUnknown,
+                    title: Text(context.tr('dp_unknown_blood')),
+                    onChanged: (v) => setState(() {
+                      _bloodUnknown = v == true;
+                      if (_bloodUnknown) {
+                        _bloodType = null;
+                        _rhesus = null;
+                      }
+                    }),
                   ),
+                  if (_bloodUnknown)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.info_outline_rounded,
+                              size: 20, color: scheme.onPrimaryContainer),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(context.tr('dp_unknown_note'),
+                                style: TextStyle(
+                                    color: scheme.onPrimaryContainer,
+                                    height: 1.4)),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),

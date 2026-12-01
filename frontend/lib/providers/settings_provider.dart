@@ -9,9 +9,11 @@ class SettingsProvider extends ChangeNotifier {
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
-  /// 'id', 'en', atau null (ikuti bahasa perangkat).
-  String? localeCode;
-  ThemeMode themeMode = ThemeMode.system;
+  /// 'id' atau 'en'. Bawaan: Indonesia.
+  String localeCode = 'id';
+
+  /// Hanya terang atau gelap (tidak ada "ikuti sistem"). Bawaan: terang.
+  ThemeMode themeMode = ThemeMode.light;
 
   /// Pengaturan sudah dibaca dari penyimpanan.
   bool loaded = false;
@@ -19,19 +21,15 @@ class SettingsProvider extends ChangeNotifier {
   /// Pengguna sudah melihat layar pengantar.
   bool onboardingDone = false;
 
-  Locale? get locale => localeCode == null ? null : Locale(localeCode!);
+  Locale get locale => Locale(localeCode);
 
   Future<void> load() async {
     try {
       final lang = await _storage.read(key: _langKey);
       final theme = await _storage.read(key: _themeKey);
       onboardingDone = (await _storage.read(key: _onboardKey)) == '1';
-      localeCode = (lang == 'id' || lang == 'en') ? lang : null;
-      themeMode = switch (theme) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
+      localeCode = lang == 'en' ? 'en' : 'id';
+      themeMode = theme == 'dark' ? ThemeMode.dark : ThemeMode.light;
     } catch (_) {
       // Penyimpanan tidak bisa dibaca: pakai bawaan.
     }
@@ -47,27 +45,19 @@ class SettingsProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> setLocaleCode(String? code) async {
-    localeCode = code;
+  Future<void> setLocaleCode(String code) async {
+    localeCode = code == 'en' ? 'en' : 'id';
     notifyListeners();
     try {
-      if (code == null) {
-        await _storage.delete(key: _langKey);
-      } else {
-        await _storage.write(key: _langKey, value: code);
-      }
+      await _storage.write(key: _langKey, value: localeCode);
     } catch (_) {}
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
-    themeMode = mode;
+    themeMode = mode == ThemeMode.dark ? ThemeMode.dark : ThemeMode.light;
     notifyListeners();
     try {
-      if (mode == ThemeMode.system) {
-        await _storage.delete(key: _themeKey);
-      } else {
-        await _storage.write(key: _themeKey, value: mode.name);
-      }
+      await _storage.write(key: _themeKey, value: themeMode.name);
     } catch (_) {}
   }
 }

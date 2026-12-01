@@ -16,7 +16,10 @@ import '../widgets/blood_drop.dart';
 import '../widgets/motion.dart';
 import '../widgets/next_event_card.dart';
 import 'create_request_screen.dart';
+import 'donor_profile_screen.dart';
 import 'education_screen.dart';
+import 'eligibility_check_screen.dart';
+import 'events_screen.dart';
 
 /// Angka ringkas untuk kartu statistik di beranda.
 class _Summary {
@@ -100,6 +103,13 @@ class _HomeTabState extends State<HomeTab> {
     await _load();
   }
 
+  Future<void> _openDonorProfile() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const DonorProfileScreen()),
+    );
+    if (mounted) _load();
+  }
+
   Future<void> _newRequest() async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const CreateRequestScreen()),
@@ -134,13 +144,54 @@ class _HomeTabState extends State<HomeTab> {
           const SizedBox(height: 16),
           FadeSlideIn(
             delay: const Duration(milliseconds: 80),
-            child: profile == null
-                ? _BecomeDonorCard(onTap: () => widget.onGoToTab(3))
-                : _EligibilityCard(profile: profile),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ActionTile(
+                    icon: Icons.add_circle_outline_rounded,
+                    label: context.tr('qa_request'),
+                    filled: true,
+                    onTap: _newRequest,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ActionTile(
+                    icon: Icons.place_outlined,
+                    label: context.tr('qa_sites'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const EventsScreen()),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ActionTile(
+                    icon: Icons.fact_check_outlined,
+                    label: context.tr('qa_eligibility'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const EligibilityCheckScreen()),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ActionTile(
+                    icon: Icons.menu_book_outlined,
+                    label: context.tr('qa_education'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const EducationScreen()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 160),
+            delay: const Duration(milliseconds: 140),
             child: Row(
               children: [
                 Expanded(
@@ -172,95 +223,19 @@ class _HomeTabState extends State<HomeTab> {
               ],
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 240),
-            child: Text(
-              context.tr('quick_actions'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
-          const SizedBox(height: 10),
-          FadeSlideIn(
-            delay: const Duration(milliseconds: 280),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _ActionTile(
-                    icon: Icons.add_circle_outline_rounded,
-                    label: context.tr('qa_request'),
-                    onTap: _newRequest,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ActionTile(
-                    icon: Icons.mail_outline_rounded,
-                    label: context.tr('qa_invites'),
-                    onTap: () => widget.onGoToTab(2),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ActionTile(
-                    icon: Icons.volunteer_activism_outlined,
-                    label: context.tr('qa_profile'),
-                    onTap: () => widget.onGoToTab(3),
-                  ),
-                ),
-              ],
-            ),
+            delay: const Duration(milliseconds: 200),
+            child: profile == null
+                ? _BecomeDonorCard(onTap: _openDonorProfile)
+                : profile.bloodKnown
+                    ? _EligibilityCard(profile: profile)
+                    : _UnknownBloodCard(onTap: _openDonorProfile),
           ),
           const SizedBox(height: 14),
           const FadeSlideIn(
-            delay: Duration(milliseconds: 290),
+            delay: Duration(milliseconds: 260),
             child: NextEventCard(),
-          ),
-          const SizedBox(height: 14),
-          FadeSlideIn(
-            delay: const Duration(milliseconds: 310),
-            child: AppCard(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const EducationScreen()),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Icon(Icons.menu_book_rounded,
-                        color: Theme.of(context).colorScheme.primary),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(context.tr('edu_banner_title'),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 15.5)),
-                        const SizedBox(height: 2),
-                        Text(context.tr('edu_banner_sub'),
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant)),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
-                ],
-              ),
-            ),
           ),
           const SizedBox(height: 14),
           FadeSlideIn(
@@ -286,8 +261,11 @@ class _Hero extends StatelessWidget {
     final String status;
     final IconData statusIcon;
     if (profile == null) {
-      status = context.tr('home_no_profile');
+      status = '';
       statusIcon = Icons.info_outline;
+    } else if (!profile!.bloodKnown) {
+      status = context.tr('home_unknown_blood');
+      statusIcon = Icons.help_outline_rounded;
     } else if (ready) {
       status = context.tr('home_ready');
       statusIcon = Icons.check_circle_outline;
@@ -339,6 +317,7 @@ class _Hero extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (profile != null)
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -390,32 +369,93 @@ class _BecomeDonorCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AppCard(
       color: scheme.primaryContainer,
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      child: Row(
+        children: [
+          Icon(Icons.volunteer_activism, color: scheme.primary, size: 28),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr('become_donor'),
+                  style: TextStyle(
+                    color: scheme.onPrimaryContainer,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  context.tr('become_donor_short'),
+                  style: TextStyle(
+                      color: scheme.onPrimaryContainer, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 16)),
+            onPressed: onTap,
+            child: Text(context.tr('complete_short')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Untuk pendonor yang belum tahu golongan darahnya.
+class _UnknownBloodCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _UnknownBloodCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
+    return AppCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.volunteer_activism, color: scheme.primary),
+              Icon(Icons.help_outline_rounded, color: palette.warning),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  context.tr('become_donor'),
-                  style: TextStyle(
-                    color: scheme.onPrimaryContainer,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                child: Text(context.tr('unknown_blood_title'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 16)),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            context.tr('become_donor_desc'),
-            style: TextStyle(color: scheme.onPrimaryContainer),
+          const SizedBox(height: 6),
+          Text(context.tr('unknown_blood_desc'),
+              style: TextStyle(color: scheme.onSurfaceVariant, height: 1.4)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: context.tr('unknown_blood_sites'),
+                  icon: Icons.place_outlined,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const EventsScreen()),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              TextButton(
+                  onPressed: onTap,
+                  child: Text(context.tr('unknown_blood_update'))),
+            ],
           ),
-          const SizedBox(height: 14),
-          AppButton(label: context.tr('complete_profile'), onPressed: onTap),
         ],
       ),
     );
@@ -586,10 +626,14 @@ class _ActionTile extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  /// Aksi utama: latar merah penuh.
+  final bool filled;
+
   const _ActionTile({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.filled = false,
   });
 
   @override
@@ -597,17 +641,21 @@ class _ActionTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+      color: filled ? scheme.primary : null,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
       child: Column(
         children: [
-          Icon(icon, size: 30, color: scheme.primary),
+          Icon(icon, size: 28, color: filled ? scheme.onPrimary : scheme.primary),
           const SizedBox(height: 8),
           Text(
             label,
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: filled ? scheme.onPrimary : null),
           ),
         ],
       ),

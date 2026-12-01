@@ -1,19 +1,19 @@
 -- Data contoh untuk demo (sekitar Surabaya). Jalankan setelah schema.sql.
--- Password contoh: admin -> admin123, semua akun lain -> password123
+-- Password contoh: admin -> admin123, semua akun lain -> 12345678
 -- (nilai di bawah adalah hash bcrypt, bukan password asli)
 USE siaga_donor;
 
 INSERT INTO users (name, email, password_hash, phone, role) VALUES
-  ('Admin PMI',      'admin@siaga.test', '$2a$10$R5lNfVdCsFwZAMGPUU2ExOyg3TD/NhTqX3Gjdkwgo.qqG3OFES4.2', '081200000000', 'admin'),
-  ('Budi Pemohon',   'budi@siaga.test',  '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000001', 'user'),
-  ('Sari Pendonor',  'sari@siaga.test',  '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000002', 'user'),
-  ('Dimas Pendonor', 'dimas@siaga.test', '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000003', 'user'),
-  ('Lina Pendonor',  'lina@siaga.test',  '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000004', 'user'),
-  ('Rizky Pendonor', 'rizky@siaga.test', '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000005', 'user'),
-  ('Wulan Pendonor', 'wulan@siaga.test', '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000006', 'user'),
-  ('Fajar Pendonor', 'fajar@siaga.test', '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000007', 'user'),
-  ('Nadia Pendonor', 'nadia@siaga.test', '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000008', 'user'),
-  ('Teguh Pendonor', 'teguh@siaga.test', '$2a$10$0uuFxJGTkJmEJf.eLd.IsuN8sj7F.BitomZDG7P5Tgt218phhAqSS', '081200000009', 'user');
+  ('Admin Siaga', 'admin@siagadarah.id', '$2a$10$gZm9hlXWdKgRqAfZrCOA5OAXISY5KeTa7ZFcPJXXUT47d4Q218QaC', '081234560001', 'admin'),
+  ('Raka', 'raka@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '081334217802', 'user'),
+  ('Nayla', 'nayla@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '085732190453', 'user'),
+  ('Arya', 'arya@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '081918276634', 'user'),
+  ('Keysha', 'keysha@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '087855120975', 'user'),
+  ('Fikri', 'fikri@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '082139604816', 'user'),
+  ('Alya', 'alya@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '081230758297', 'user'),
+  ('Bagas', 'bagas@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '085648312068', 'user'),
+  ('Zahra', 'zahra@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '081357926419', 'user'),
+  ('Dika', 'dika@siagadarah.id', '$2a$10$OY0hOrRihmWG9qSb6suY5.qVRpR81tfHkZ8i6hEWOh.t3ch39VR7S', '082245871300', 'user');
 
 -- Pendonor tersebar dari dekat sampai jauh dari RS di pusat Surabaya (-7.2575, 112.7521).
 -- Ada yang masih dalam masa jeda donor dan ada yang sedang tidak tersedia, untuk didemokan.

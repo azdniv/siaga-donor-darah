@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/blood_drop.dart';
 import '../widgets/recovery_code_dialog.dart';
+import 'admin_dashboard_tab.dart';
 import 'admin_stats_tab.dart';
 import 'admin_verify_tab.dart';
 import 'home_tab.dart';
@@ -123,20 +124,26 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ];
 
-  List<_TabDef> _adminTabs() => const [
+  List<_TabDef> _adminTabs() => [
         _TabDef(
+          labelKey: 'nav_home',
+          icon: Icons.dashboard_outlined,
+          selectedIcon: Icons.dashboard_rounded,
+          builder: () => AdminDashboardTab(onGoToTab: _goTo),
+        ),
+        const _TabDef(
           labelKey: 'nav_verify',
           icon: Icons.verified_outlined,
           selectedIcon: Icons.verified,
           builder: _verify,
         ),
-        _TabDef(
+        const _TabDef(
           labelKey: 'nav_stats',
           icon: Icons.bar_chart_outlined,
           selectedIcon: Icons.bar_chart_rounded,
           builder: _stats,
         ),
-        _TabDef(
+        const _TabDef(
           labelKey: 'nav_account',
           icon: Icons.person_outline,
           selectedIcon: Icons.person,

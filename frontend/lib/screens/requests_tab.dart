@@ -303,8 +303,7 @@ class _RequestCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         StatusChip(r.status),
-                        if (r.isOpen && r.urgency != 'normal')
-                          UrgencyBadge(r.urgency),
+                        if (r.isOpen) UrgencyBadge(r.urgency),
                         if (r.isOpen && r.neededBy != null)
                           DueCountdown(neededBy: r.neededBy!),
                       ],

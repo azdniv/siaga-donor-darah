@@ -1,7 +1,7 @@
 /// Profil pendonor milik pengguna (sesuai tabel donor_profiles).
 class DonorProfile {
-  final String bloodType; // A, B, AB, O
-  final String rhesus; // + atau -
+  final String? bloodType; // A, B, AB, O; null = belum tahu
+  final String? rhesus; // + atau -; null = belum tahu
   final double latitude;
   final double longitude;
   final bool isAvailable;
@@ -20,7 +20,10 @@ class DonorProfile {
     this.maxDistanceKm,
   });
 
-  String get bloodLabel => '$bloodType$rhesus';
+  /// Golongan darah sudah diisi (bukan "belum tahu").
+  bool get bloodKnown => bloodType != null && rhesus != null;
+
+  String get bloodLabel => bloodKnown ? '$bloodType$rhesus' : '?';
 
   /// Tanggal paling cepat bisa donor lagi. Null bila belum pernah donor.
   DateTime? nextEligibleDate(int intervalDays) =>
@@ -38,8 +41,8 @@ class DonorProfile {
   factory DonorProfile.fromJson(Map<String, dynamic> json) {
     final last = json['last_donation_date'];
     return DonorProfile(
-      bloodType: json['blood_type'] as String,
-      rhesus: json['rhesus'] as String,
+      bloodType: json['blood_type'] as String?,
+      rhesus: json['rhesus'] as String?,
       latitude: (json['latitude'] as num).toDouble(),
       longitude: (json['longitude'] as num).toDouble(),
       isAvailable: json['is_available'] == true,

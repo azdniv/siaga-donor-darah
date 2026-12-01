@@ -23,15 +23,6 @@ void main() {
 class SiagaApp extends StatelessWidget {
   const SiagaApp({super.key});
 
-  static Locale _resolveLocale(Locale? locale, Iterable<Locale> supported) {
-    if (locale != null) {
-      for (final s in supported) {
-        if (s.languageCode == locale.languageCode) return s;
-      }
-    }
-    return const Locale('id');
-  }
-
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
@@ -55,15 +46,18 @@ class SiagaApp extends StatelessWidget {
           themeMode: settings.themeMode,
           locale: settings.locale,
           supportedLocales: AppStrings.supportedLocales,
-          localeResolutionCallback: _resolveLocale,
           localizationsDelegates: const [
             AppStrings.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          builder: (context, child) =>
-              ConnectionScope(child: child ?? const SizedBox.shrink()),
+          // Ketuk area kosong di layar mana pun menutup keyboard dan melepas fokus.
+          builder: (context, child) => GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: ConnectionScope(child: child ?? const SizedBox.shrink()),
+          ),
           home: const AuthGate(),
         ),
       ),

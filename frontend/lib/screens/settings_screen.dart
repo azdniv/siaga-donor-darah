@@ -26,6 +26,14 @@ class SettingsScreen extends StatelessWidget {
     if (ok == true && context.mounted) _toast(context, 'st_profile_saved');
   }
 
+  Future<void> _changeEmail(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _ChangeEmailDialog(),
+    );
+    if (ok == true && context.mounted) _toast(context, 'st_email_changed');
+  }
+
   Future<void> _changePassword(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -151,6 +159,7 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.email_outlined,
                 title: context.tr('email'),
                 subtitle: user.email,
+                onTap: () => _changeEmail(context),
               ),
             ],
           ),
@@ -648,6 +657,118 @@ class _PasswordPromptState extends State<_PasswordPrompt> {
           ),
           onPressed: _loading ? null : _confirm,
           child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog ubah email: butuh email baru dan kata sandi saat ini.
+class _ChangeEmailDialog extends StatefulWidget {
+  const _ChangeEmailDialog();
+
+  @override
+  State<_ChangeEmailDialog> createState() => _ChangeEmailDialogState();
+}
+
+class _ChangeEmailDialogState extends State<_ChangeEmailDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _loading = false;
+  bool _hide = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final auth = context.read<AuthProvider>();
+    final navigator = Navigator.of(context);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await auth.changeEmail(_email.text, _password.text);
+      navigator.pop(true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = context.read<AuthProvider>().user?.email ?? '';
+    return AlertDialog(
+      title: Text(context.tr('st_email_title')),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.tr('st_email_note', {'email': current}),
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: context.tr('st_email_new'),
+                  prefixIcon: const Icon(Icons.email_outlined),
+                ),
+                validator: (v) => RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$')
+                        .hasMatch((v ?? '').trim())
+                    ? null
+                    : context.tr('v_email_invalid'),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _password,
+                obscureText: _hide,
+                decoration: InputDecoration(
+                  labelText: context.tr('st_current_pass'),
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(_hide
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined),
+                    onPressed: () => setState(() => _hide = !_hide),
+                  ),
+                ),
+                validator: (v) => (v ?? '').isEmpty
+                    ? context.tr(
+                        'v_required', {'field': context.tr('st_current_pass')})
+                    : null,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                ErrorBox(_error!),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _loading ? null : () => Navigator.pop(context, false),
+          child: Text(context.tr('cancel')),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+          onPressed: _loading ? null : _save,
+          child: Text(context.tr('save')),
         ),
       ],
     );

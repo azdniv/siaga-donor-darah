@@ -33,8 +33,8 @@ CREATE TABLE users (
 -- Profil pendonor: golongan darah, lokasi, ketersediaan, donor terakhir.
 CREATE TABLE donor_profiles (
   user_id            INT PRIMARY KEY,
-  blood_type         VARCHAR(2) NOT NULL,
-  rhesus             CHAR(1)    NOT NULL,
+  blood_type         VARCHAR(2) NULL,        -- NULL = belum tahu golongan darah
+  rhesus             CHAR(1)    NULL,
   latitude           DOUBLE     NOT NULL,
   longitude          DOUBLE     NOT NULL,
   is_available       TINYINT(1) NOT NULL DEFAULT 1,

@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../config.dart';
 import '../models/donor_profile.dart';
 import '../models/invitation.dart';
+import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../services/api_client.dart';
 import '../services/invitation_service.dart';
@@ -15,6 +16,7 @@ import '../widgets/app_widgets.dart';
 import '../widgets/eta_sheet.dart';
 import '../widgets/motion.dart';
 import '../widgets/request_widgets.dart';
+import 'donor_profile_screen.dart';
 import 'map_view_screen.dart';
 
 /// Tab Undangan: undangan donor yang masuk, dan riwayat donor.
@@ -492,12 +494,27 @@ class _InvitationsTabState extends State<InvitationsTab> {
     final showHistory = _segment == 2;
     final count = showHistory ? _history.length : _invitations.length;
     if (count == 0) {
+      final profile = context.watch<AuthProvider>().user?.donor;
+      final needsProfile = !showHistory && (profile == null || !profile.bloodKnown);
       return ListView(children: [
         EmptyState(
           icon: showHistory ? Icons.history_rounded : Icons.mail_outline_rounded,
           title: context.tr(showHistory ? 'iv_history_empty' : 'iv_empty'),
-          message: context
-              .tr(showHistory ? 'iv_history_empty_msg' : 'iv_empty_msg'),
+          message: context.tr(showHistory
+              ? 'iv_history_empty_msg'
+              : (profile != null && !profile.bloodKnown
+                  ? 'iv_empty_unknown_msg'
+                  : 'iv_empty_msg')),
+          action: needsProfile
+              ? AppButton(
+                  label: context.tr('iv_complete_profile'),
+                  icon: Icons.volunteer_activism_rounded,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const DonorProfileScreen()),
+                  ),
+                )
+              : null,
         ),
       ]);
     }
@@ -540,7 +557,6 @@ class _InvitationsTabState extends State<InvitationsTab> {
                       context.tr('iv_tab_invites', {'n': _invitations.length}),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
-                  icon: const Icon(Icons.mail_outline_rounded),
                 ),
                 ButtonSegment(
                   value: 1,
@@ -548,7 +564,6 @@ class _InvitationsTabState extends State<InvitationsTab> {
                       context.tr('iv_tab_schedule', {'n': _schedule.length}),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
-                  icon: const Icon(Icons.event_rounded),
                 ),
                 ButtonSegment(
                   value: 2,
@@ -556,7 +571,6 @@ class _InvitationsTabState extends State<InvitationsTab> {
                       context.tr('iv_tab_history', {'n': _history.length}),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
-                  icon: const Icon(Icons.history_rounded),
                 ),
               ],
               selected: {_segment},

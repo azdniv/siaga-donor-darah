@@ -13,7 +13,9 @@ const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 router.put('/me', async (req, res, next) => {
   try {
     const { blood_type, rhesus, latitude, longitude, is_available, last_donation_date } = req.body;
-    if (!['A', 'B', 'AB', 'O'].includes(blood_type) || !['+', '-'].includes(rhesus)) {
+    // Golongan boleh dikosongkan (null) bila pendonor belum tahu; keduanya harus kosong bersamaan.
+    const unknownBlood = (blood_type === null || blood_type === undefined) && (rhesus === null || rhesus === undefined);
+    if (!unknownBlood && (!['A', 'B', 'AB', 'O'].includes(blood_type) || !['+', '-'].includes(rhesus))) {
       return res.status(400).json({ error: 'Golongan darah / rhesus tidak valid' });
     }
     if (!isNum(latitude) || !isNum(longitude)) {
@@ -32,7 +34,7 @@ router.put('/me', async (req, res, next) => {
          is_available = COALESCE(?, is_available),
          last_donation_date = VALUES(last_donation_date),
          updated_at = NOW()`,
-      [req.user.id, blood_type, rhesus, latitude, longitude, avail, last_donation_date || null, avail]
+      [req.user.id, unknownBlood ? null : blood_type, unknownBlood ? null : rhesus, latitude, longitude, avail, last_donation_date || null, avail]
     );
     const rows = await db.query('SELECT * FROM donor_profiles WHERE user_id = ?', [req.user.id]);
     res.json(rows[0]);

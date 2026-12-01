@@ -15,6 +15,8 @@ class _Rule {
 }
 
 final List<_Rule> _errorRules = [
+  _Rule(r'Format email tidak valid', 'sv_email_invalid'),
+  _Rule(r'Email baru sama dengan yang lama', 'sv_email_same'),
   _Rule(r'Akun diblokir\. Hubungi admin\.', 'sv_account_blocked'),
   _Rule(r'Alasan blokir wajib diisi', 'sv_block_reason'),
   _Rule(r'Tidak bisa memblokir akun sendiri', 'sv_block_self'),

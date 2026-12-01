@@ -78,6 +78,11 @@ class AuthProvider extends ChangeNotifier {
     if (data is Map<String, dynamic>) await refreshUser();
   }
 
+  Future<void> changeEmail(String email, String password) async {
+    await _api.patch('/auth/email', {'email': email.trim(), 'password': password});
+    await refreshUser();
+  }
+
   Future<void> changePassword(String current, String next) async {
     await _api.post('/auth/change-password',
         {'current_password': current, 'new_password': next});
