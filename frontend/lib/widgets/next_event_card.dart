@@ -68,16 +68,18 @@ class _NextEventCardState extends State<NextEventCard> {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [palette.heroStart, palette.heroEnd],
-              ),
+              color: e == null ? scheme.primaryContainer : null,
+              gradient: e == null
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [palette.heroStart, palette.heroEnd],
+                    ),
               borderRadius: BorderRadius.circular(16),
             ),
             child: e == null
-                ? const Icon(Icons.event_available_rounded,
-                    color: Colors.white)
+                ? Icon(Icons.event_available_rounded, color: scheme.primary)
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -104,7 +106,9 @@ class _NextEventCardState extends State<NextEventCard> {
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: scheme.primary)),
+                        color: e == null
+                            ? scheme.onSurfaceVariant
+                            : scheme.primary)),
                 const SizedBox(height: 2),
                 if (!_loaded)
                   const SkeletonBox(width: 160, height: 14)

@@ -144,7 +144,9 @@ class _HomeTabState extends State<HomeTab> {
           const SizedBox(height: 16),
           FadeSlideIn(
             delay: const Duration(milliseconds: 80),
-            child: Row(
+            child: IntrinsicHeight(
+              child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
                   child: _ActionTile(
@@ -187,6 +189,7 @@ class _HomeTabState extends State<HomeTab> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
           const SizedBox(height: 16),
@@ -348,7 +351,7 @@ class _Hero extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           BloodDrop(
-            label: profile?.bloodLabel ?? '?',
+            label: profile?.bloodLabel ?? '',
             height: 108,
             fill: Colors.white,
             textColor: palette.heroStart,
@@ -644,6 +647,7 @@ class _ActionTile extends StatelessWidget {
       color: filled ? scheme.primary : null,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, size: 28, color: filled ? scheme.onPrimary : scheme.primary),
           const SizedBox(height: 8),

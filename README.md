@@ -59,6 +59,11 @@ mysql -u root < database/seed.sql
 mysql -u root < database/seed_events.sql
 ```
 
+Opsional, supaya statistik admin dan beranda tidak kosong saat demo, isi juga riwayat contoh (jalankan paling akhir, dan jangan sebelum `npm run test:e2e`):
+```bash
+mysql -u root < database/seed_history.sql
+```
+
 `schema.sql` membuat database `siaga_donor` dan menghapus tabel lama dengan nama yang sama, jadi jangan dijalankan ulang kalau datanya masih penting. Untuk database yang sudah berjalan, pakai file di `database/migrations/` secara berurutan.
 
 ### 2. API
