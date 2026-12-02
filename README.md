@@ -42,16 +42,16 @@ Logika pencocokan ada di `api/src/services/matching.js` dan penyebarannya di `ap
 
 | Folder | Isi | Teknologi |
 |---|---|---|
-| `frontend/` | Aplikasi mobile | Flutter (Material 3, provider) |
-| `api/` | REST API | Node.js, Express, JWT |
-| `database/` | Skema, data contoh, migrasi | MySQL / MariaDB |
+| `frontend/` | Aplikasi mobile | Flutter |
+| `api/` | REST API dengan autentikasi JWT | Node.js + Express |
+| `database/` | Skema, data contoh, migrasi | MySQL |
 
 Aplikasi tidak mengakses database langsung, semuanya lewat API.
 
 ## Menjalankan
 
 ### 1. Database
-Pastikan MySQL/MariaDB menyala (user `root`, password kosong), lalu dari folder repo:
+Pastikan MySQL menyala (user `root`, password kosong; MariaDB juga kompatibel), lalu dari folder repo:
 
 ```bash
 mysql -u root < database/schema.sql
