@@ -137,13 +137,17 @@ async function escalateRequests() {
           );
         } else {
           const n = await dispatchStage(conn, req, next);
-          await db.q(
-            conn,
-            `INSERT INTO notifications (user_id, request_id, title, message)
-             VALUES (?, ?, 'Pencarian diperluas', ?)`,
-            [req.requester_id, req.id,
-             `Pencarian diperluas ke radius ${RADIUS_STAGES_KM[next]} km (${n} pendonor baru diundang).`]
-          );
+          // Pemohon hanya diberi tahu bila ada pendonor baru yang diundang; kalau kosong,
+          // perluasan tetap berjalan diam-diam supaya tidak membanjiri notifikasi.
+          if (n > 0) {
+            await db.q(
+              conn,
+              `INSERT INTO notifications (user_id, request_id, title, message)
+               VALUES (?, ?, 'Pencarian diperluas', ?)`,
+              [req.requester_id, req.id,
+               `Pencarian diperluas ke radius ${RADIUS_STAGES_KM[next]} km (${n} pendonor baru diundang).`]
+            );
+          }
         }
       });
       escalated++;

@@ -128,11 +128,15 @@ async function main() {
   let r = (await db.query('SELECT stage_index FROM blood_requests WHERE id = ?', [rid]))[0];
   assert.equal(r.stage_index, 1);
   assert.equal((await call('GET', '/donors/me/invitations', lina)).body.length, 0, 'Lina 5,3 km belum terjangkau 5 km');
+  const expandNotif = async () =>
+    (await db.query("SELECT COUNT(*) AS c FROM notifications WHERE request_id = ? AND title = 'Pencarian diperluas'", [rid]))[0].c;
+  assert.equal(Number(await expandNotif()), 0, 'perluasan tanpa pendonor baru tidak mengirim notifikasi');
   await escalateRequests(); // -> 10 km, Lina (O-) masuk
   r = (await db.query('SELECT stage_index FROM blood_requests WHERE id = ?', [rid]))[0];
   assert.equal(r.stage_index, 2);
   const linaInv = await call('GET', '/donors/me/invitations', lina);
   assert.equal(linaInv.body.length, 1);
+  assert.equal(Number(await expandNotif()), 1, 'perluasan dengan pendonor baru memberi tahu pemohon');
   ok('radius diperluas bertahap (3 -> 5 -> 10 km) dan pendonor baru diundang');
 
   // --- Konfirmasi donor + masa jeda ---
