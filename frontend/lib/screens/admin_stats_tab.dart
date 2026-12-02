@@ -172,8 +172,11 @@ class _AdminStatsTabState extends State<AdminStatsTab> {
       child: Row(
         children: [
           SizedBox(
-              width: 112,
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              width: 136,
+              child: Text(label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, height: 1.2))),
           Expanded(
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: fraction),

@@ -9,6 +9,7 @@ import '../services/request_service.dart';
 import '../utils/coordinates.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_widgets.dart';
+import '../widgets/location_field.dart';
 import '../widgets/motion.dart';
 import '../widgets/request_widgets.dart';
 import 'location_picker_screen.dart';
@@ -37,6 +38,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   int? _quickHours; // pilihan cepat yang sedang aktif
   bool _locating = false;
   bool _saving = false;
+  bool _locError = false;
 
   @override
   void dispose() {
@@ -59,8 +61,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     try {
       final p = await LocationService.current();
       if (!mounted) return;
-      _lat.text = p.latitude.toStringAsFixed(6);
-      _lng.text = p.longitude.toStringAsFixed(6);
+      setState(() {
+        _lat.text = p.latitude.toStringAsFixed(6);
+        _lng.text = p.longitude.toStringAsFixed(6);
+        _locError = false;
+      });
     } on LocationException catch (e) {
       if (mounted) _snack(e.message);
     } finally {
@@ -82,6 +87,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     setState(() {
       _lat.text = picked.latitude.toStringAsFixed(6);
       _lng.text = picked.longitude.toStringAsFixed(6);
+      _locError = false;
     });
   }
 
@@ -117,7 +123,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formOk = _formKey.currentState!.validate();
+    final locOk =
+        parseCoordinate(_lat.text) != null && parseCoordinate(_lng.text) != null;
+    setState(() => _locError = !locOk);
+    if (!formOk || !locOk) return;
     if (_neededBy != null && !_neededBy!.isAfter(DateTime.now())) {
       _snack(context.tr('cr_deadline_past'));
       return;
@@ -149,16 +159,6 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   String? _required(String? v, String label) => (v == null || v.trim().isEmpty)
       ? context.tr('v_required', {'field': label})
       : null;
-
-  String? _coord(String? v, double min, double max, String label) {
-    final value = parseCoordinate(v);
-    if (value == null) return context.tr('v_number', {'field': label});
-    if (value < min || value > max) {
-      return context.tr('v_range',
-          {'field': label, 'min': min.toInt(), 'max': max.toInt()});
-    }
-    return null;
-  }
 
   Widget _section(IconData icon, String title) => Padding(
         padding: const EdgeInsets.only(top: 22, bottom: 10),
@@ -206,11 +206,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: selected
-                  ? color.withValues(alpha: 0.12)
-                  : scheme.surfaceContainerLow,
+                  ? scheme.primaryContainer.withValues(alpha: 0.55)
+                  : scheme.surface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                  color: selected ? color : scheme.outlineVariant,
+                  color: selected ? scheme.primary : scheme.outlineVariant,
                   width: selected ? 2 : 1),
             ),
             child: Row(
@@ -236,7 +236,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     ],
                   ),
                 ),
-                if (selected) Icon(Icons.check_circle_rounded, color: color),
+                if (selected)
+                  Icon(Icons.check_circle_rounded, color: scheme.primary),
               ],
             ),
           ),
@@ -383,60 +384,14 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                   InputDecoration(labelText: context.tr('cr_hospital')),
               validator: (v) => _required(v, context.tr('cr_hospital')),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _lat,
-                    keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true, signed: true),
-                    decoration:
-                        InputDecoration(labelText: context.tr('latitude')),
-                    validator: (v) =>
-                        _coord(v, -90, 90, context.tr('latitude')),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _lng,
-                    keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true, signed: true),
-                    decoration:
-                        InputDecoration(labelText: context.tr('longitude')),
-                    validator: (v) =>
-                        _coord(v, -180, 180, context.tr('longitude')),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(context.tr('cr_location_hint'),
-                      style: TextStyle(
-                          fontSize: 12, color: scheme.onSurfaceVariant)),
-                ),
-                TextButton.icon(
-                  onPressed: _locating ? null : _useMyLocation,
-                  icon: _locating
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.my_location_rounded, size: 18),
-                  label: Text(context.tr('use_my_location')),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            AppButton(
-              label: context.tr('map_pick'),
-              icon: Icons.map_rounded,
-              style: AppButtonStyle.tonal,
-              onPressed: _pickOnMap,
+            const SizedBox(height: 14),
+            LocationField(
+              latitude: parseCoordinate(_lat.text),
+              longitude: parseCoordinate(_lng.text),
+              locating: _locating,
+              showError: _locError,
+              onPickMap: _pickOnMap,
+              onMyLocation: _useMyLocation,
             ),
             const SizedBox(height: 12),
             TextFormField(

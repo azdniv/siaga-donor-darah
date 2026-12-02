@@ -18,8 +18,11 @@ class EducationScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text(context.tr('edu_title')),
           bottom: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            labelStyle:
+                const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            unselectedLabelStyle:
+                const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
             tabs: [
               Tab(text: context.tr('edu_tab_req')),
               Tab(text: context.tr('edu_tab_prep')),

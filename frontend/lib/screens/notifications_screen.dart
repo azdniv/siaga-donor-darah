@@ -95,9 +95,7 @@ class NotificationsScreen extends StatelessWidget {
                                   ? scheme.surfaceContainerHighest
                                   : scheme.primary,
                               child: Icon(
-                                n.isRead
-                                    ? Icons.notifications_none_rounded
-                                    : Icons.notifications_active_rounded,
+                                _iconFor(n.title),
                                 size: 20,
                                 color: n.isRead
                                     ? scheme.onSurfaceVariant
@@ -135,4 +133,19 @@ class NotificationsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ikon menurut jenis notifikasi (dikenali dari judul asli dari server).
+IconData _iconFor(String title) {
+  if (title.contains('Dibutuhkan darah')) return Icons.bloodtype_rounded;
+  if (title.contains('diperluas')) return Icons.radar_rounded;
+  if (title.contains('kedaluwarsa')) return Icons.timer_off_outlined;
+  if (title.contains('disetujui')) return Icons.verified_rounded;
+  if (title.contains('ditolak')) return Icons.cancel_outlined;
+  if (title.contains('menyanggupi')) return Icons.volunteer_activism_rounded;
+  if (title.contains('membatalkan')) return Icons.person_off_outlined;
+  if (title.contains('Jadwal')) return Icons.schedule_rounded;
+  if (title.contains('Terima kasih')) return Icons.favorite_rounded;
+  if (title.contains('Acara donor')) return Icons.event_rounded;
+  return Icons.notifications_active_rounded;
 }

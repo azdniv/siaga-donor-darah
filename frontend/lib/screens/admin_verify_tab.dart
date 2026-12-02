@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
@@ -13,6 +14,7 @@ import '../widgets/app_widgets.dart';
 import '../widgets/motion.dart';
 import '../widgets/request_widgets.dart';
 import '../widgets/status_chip.dart';
+import 'map_view_screen.dart';
 
 /// Daftar permintaan yang menunggu verifikasi admin (kritis di atas).
 class AdminVerifyTab extends StatefulWidget {
@@ -224,9 +226,21 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
                       }),
                       style: const TextStyle(fontSize: 13),
                     ),
-                    Text(
-                      '${context.tr('dt_coords')}: ${r.latitude.toStringAsFixed(5)}, ${r.longitude.toStringAsFixed(5)}',
-                      style: const TextStyle(fontSize: 13),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => MapViewScreen(
+                            point: LatLng(r.latitude, r.longitude),
+                            title: r.hospitalName,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: Text(context.tr('map_view')),
+                      style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 34),
+                          alignment: Alignment.centerLeft),
                     ),
                     if (r.note != null && r.note!.isNotEmpty)
                       Text('${context.tr('dt_note')}: ${r.note}',

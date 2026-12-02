@@ -127,12 +127,18 @@ class _DonorCardState extends State<DonorCard>
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(widget.bloodLabel,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 46,
-                              height: 1,
-                              fontWeight: FontWeight.w900)),
+                      if (widget.bloodLabel == '-' ||
+                          widget.bloodLabel == '?' ||
+                          widget.bloodLabel.isEmpty)
+                        const Icon(Icons.water_drop_rounded,
+                            color: Colors.white, size: 44)
+                      else
+                        Text(widget.bloodLabel,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 46,
+                                height: 1,
+                                fontWeight: FontWeight.w900)),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -215,7 +221,7 @@ class _CardPatternPainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final y = size.height * 0.58;
+    final y = size.height * 0.36;
     final path = Path()
       ..moveTo(0, y)
       ..lineTo(size.width * 0.28, y)

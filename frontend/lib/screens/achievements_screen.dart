@@ -403,7 +403,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
         children: [
           _sectionTitle(context.tr('lb_title'),
               trailing: s.rank == null
-                  ? null
+                  ? context.tr('lb_no_rank')
                   : '${context.tr('lb_your_rank')}: #${s.rank}'),
           const SizedBox(height: 12),
           _leaderboard(s),

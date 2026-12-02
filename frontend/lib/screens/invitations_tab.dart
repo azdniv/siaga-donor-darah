@@ -166,7 +166,7 @@ class _InvitationsTabState extends State<InvitationsTab> {
   Widget _statusPill(Invitation inv) {
     final palette = context.palette;
     final scheme = Theme.of(context).colorScheme;
-    final closedPending = inv.requestClosed && inv.status == 'notified';
+    final closedPending = inv.requestClosed && (inv.status == 'notified' || inv.status == 'accepted');
     final color = closedPending
         ? scheme.onSurfaceVariant
         : switch (inv.status) {

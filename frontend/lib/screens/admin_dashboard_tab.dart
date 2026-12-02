@@ -144,6 +144,8 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
                           : pendingCritical > 0
                               ? context.tr('ad_pending_critical',
                                   {'n': pending, 'c': pendingCritical})
+                              : pending == 1
+                              ? context.tr('ad_pending_one')
                               : context.tr('ad_pending', {'n': pending}),
                       style: const TextStyle(
                           color: Colors.white,

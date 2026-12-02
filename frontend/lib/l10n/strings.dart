@@ -22,7 +22,9 @@ class AppStrings {
 
   String get(String key, [Map<String, Object>? args]) {
     final table = locale.languageCode == 'en' ? _en : _id;
-    var text = table[key] ?? _id[key] ?? key;
+    // Bentuk tunggal: kalau jumlahnya 1 dan ada kunci "<kunci>_one", pakai itu.
+    final one = (args != null && '${args['n']}' == '1') ? table['${key}_one'] : null;
+    var text = one ?? table[key] ?? _id[key] ?? key;
     if (args != null) {
       args.forEach((name, value) {
         text = text.replaceAll('{$name}', '$value');
@@ -524,7 +526,7 @@ const Map<String, String> _id = {
   'edu_banner_sub': "Syarat, persiapan, dan tanya jawab",
   'edu_tab_req': "Syarat",
   'edu_tab_prep': "Persiapan",
-  'edu_tab_types': "Golongan darah",
+  'edu_tab_types': "Golongan",
   'edu_tab_faq': "FAQ",
   'edu_check_title': "Cek kelayakan donor",
   'edu_check_sub': "Jawab beberapa pertanyaan, hasilnya langsung tampil",
@@ -882,7 +884,7 @@ const Map<String, String> _id = {
   'st2_legend_requests': "Permintaan",
   'st2_legend_donations': "Donor",
   'st2_trend_empty': "Belum ada aktivitas pada periode ini.",
-  'st2_shortage': "Golongan darah yang kekurangan",
+  'st2_shortage': "Kebutuhan vs pendonor siap",
   'st2_shortage_sub': "Kebutuhan kantong dari permintaan berjalan dibanding pendonor kompatibel yang siap.",
   'st2_shortage_none': "Tidak ada kebutuhan yang sedang berjalan.",
   'st2_shortage_row': "Butuh {units} kantong • {donors} pendonor siap",
@@ -906,6 +908,13 @@ const Map<String, String> _id = {
   'ad_shortcuts': "Pintasan",
   'ad_users_sub': "Cari, blokir, dan ekspor laporan • {n} diblokir",
   'ad_stats_sub': "{n} donor dalam 7 hari terakhir",
+  'ad_pending_one': "1 permintaan menunggu verifikasi",
+  'loc_none_title': "Lokasi belum dipilih",
+  'loc_none_msg': "Pilih titik di peta atau gunakan lokasimu saat ini.",
+  'loc_set_title': "Lokasi sudah dipilih",
+  'loc_change': "Ubah lokasi di peta",
+  'loc_required': "Pilih lokasi terlebih dahulu.",
+  'lb_no_rank': "Belum berperingkat",
 };
 
 const Map<String, String> _en = {
@@ -1376,7 +1385,7 @@ const Map<String, String> _en = {
   'menu_edu_sub': "Requirements, preparation, blood types, and FAQ",
   'edu_banner_title': "Learn about donating",
   'edu_banner_sub': "Requirements, preparation, and Q&A",
-  'edu_tab_req': "Requirements",
+  'edu_tab_req': "Eligibility",
   'edu_tab_prep': "Preparation",
   'edu_tab_types': "Blood types",
   'edu_tab_faq': "FAQ",
@@ -1736,10 +1745,10 @@ const Map<String, String> _en = {
   'st2_legend_requests': "Requests",
   'st2_legend_donations': "Donations",
   'st2_trend_empty': "No activity in this period.",
-  'st2_shortage': "Blood types in short supply",
+  'st2_shortage': "Demand vs ready donors",
   'st2_shortage_sub': "Units needed by open requests versus compatible donors who are ready.",
   'st2_shortage_none': "There are no open needs right now.",
-  'st2_shortage_row': "Needs {units} units • {donors} donors ready",
+  'st2_shortage_row': "Units needed: {units} • Donors ready: {donors}",
   'st2_short': "Short",
   'st2_enough': "Enough",
   'st2_by_urgency': "Requests by urgency",
@@ -1760,4 +1769,16 @@ const Map<String, String> _en = {
   'ad_shortcuts': "Shortcuts",
   'ad_users_sub': "Search, block, and export reports • {n} blocked",
   'ad_stats_sub': "{n} donations in the last 7 days",
+  'ad_pending_one': "1 request awaiting verification",
+  'req_units_one': "1 unit",
+  'lb_times_one': "1 donation",
+  'sc_days_left_one': "1 day left",
+  'au_count_one': "1 user",
+  'av_approved_n_one': "Approved. 1 donor invited.",
+  'loc_none_title': "No location selected",
+  'loc_none_msg': "Pick a spot on the map or use your current location.",
+  'loc_set_title': "Location selected",
+  'loc_change': "Change location on map",
+  'loc_required': "Please choose a location first.",
+  'lb_no_rank': "Not ranked yet",
 };

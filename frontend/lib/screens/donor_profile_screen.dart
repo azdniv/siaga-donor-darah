@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
@@ -8,6 +9,8 @@ import '../services/location_service.dart';
 import '../utils/coordinates.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_widgets.dart';
+import '../widgets/location_field.dart';
+import 'location_picker_screen.dart';
 
 /// Form profil pendonor: golongan darah, lokasi, donor terakhir, ketersediaan.
 class DonorProfileScreen extends StatefulWidget {
@@ -30,6 +33,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
 
   bool _saving = false;
   bool _locating = false;
+  bool _locError = false;
   String? _error;
 
   @override
@@ -54,16 +58,6 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
     super.dispose();
   }
 
-  String? _coordError(String? v, double min, double max, String labelKey) {
-    final label = context.tr(labelKey);
-    final value = parseCoordinate(v);
-    if (value == null) return context.tr('v_number', {'field': label});
-    if (value < min || value > max) {
-      return context.tr('v_range', {'field': label, 'min': min, 'max': max});
-    }
-    return null;
-  }
-
   Future<void> _useMyLocation() async {
     setState(() {
       _locating = true;
@@ -72,13 +66,34 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
     try {
       final p = await LocationService.current();
       if (!mounted) return;
-      _latCtrl.text = p.latitude.toStringAsFixed(6);
-      _lngCtrl.text = p.longitude.toStringAsFixed(6);
+      setState(() {
+        _latCtrl.text = p.latitude.toStringAsFixed(6);
+        _lngCtrl.text = p.longitude.toStringAsFixed(6);
+        _locError = false;
+      });
     } on LocationException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _locating = false);
     }
+  }
+
+  Future<void> _pickOnMap() async {
+    final lat = parseCoordinate(_latCtrl.text);
+    final lng = parseCoordinate(_lngCtrl.text);
+    final picked = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initial: (lat != null && lng != null) ? LatLng(lat, lng) : null,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _latCtrl.text = picked.latitude.toStringAsFixed(6);
+      _lngCtrl.text = picked.longitude.toStringAsFixed(6);
+      _locError = false;
+    });
   }
 
   Future<void> _pickDate() async {
@@ -94,7 +109,10 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    final locOk = parseCoordinate(_latCtrl.text) != null &&
+        parseCoordinate(_lngCtrl.text) != null;
+    setState(() => _locError = !locOk);
+    if (!_formKey.currentState!.validate() || !locOk) return;
     if (!_bloodUnknown && (_bloodType == null || _rhesus == null)) {
       setState(() => _error = context.tr('dp_pick_blood'));
       return;
@@ -248,40 +266,13 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _label('dp_location'),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _latCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true, signed: true),
-                          decoration: InputDecoration(
-                              labelText: context.tr('latitude')),
-                          validator: (v) =>
-                              _coordError(v, -90, 90, 'latitude'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _lngCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true, signed: true),
-                          decoration: InputDecoration(
-                              labelText: context.tr('longitude')),
-                          validator: (v) =>
-                              _coordError(v, -180, 180, 'longitude'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  AppButton(
-                    label: context.tr('use_my_location'),
-                    icon: Icons.my_location,
-                    style: AppButtonStyle.outlined,
-                    loading: _locating,
-                    onPressed: _useMyLocation,
+                  LocationField(
+                    latitude: parseCoordinate(_latCtrl.text),
+                    longitude: parseCoordinate(_lngCtrl.text),
+                    locating: _locating,
+                    showError: _locError,
+                    onPickMap: _pickOnMap,
+                    onMyLocation: _useMyLocation,
                   ),
                 ],
               ),
