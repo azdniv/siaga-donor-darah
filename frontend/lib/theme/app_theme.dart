@@ -102,12 +102,12 @@ class AppTheme {
             success: Color(0xFF2E9E5B),
             warning: Color(0xFFE08A00),
             info: Color(0xFF2F80ED),
-            heroStart: Color(0xFFFF2D3A),
-            heroEnd: Color(0xFFE5001F),
+            heroStart: Color(0xFFE11D2A),
+            heroEnd: Color(0xFFB3121F),
           );
 
     final scaffoldBg =
-        dark ? const Color(0xFF120D0E) : const Color(0xFFFFF8F7);
+        dark ? const Color(0xFF120D0E) : const Color(0xFFF9F7F7);
     final fieldFill = scheme.surfaceContainerHighest;
 
     OutlineInputBorder border(Color color, [double width = 0]) =>

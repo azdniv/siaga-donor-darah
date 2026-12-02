@@ -379,6 +379,12 @@ async function main() {
   assert.equal((await call('PUT', '/sites/99999', admin, ev_siteBody)).status, 404);
   ok('lokasi donor: daftar terdekat, hanya admin yang mengelola, validasi, nonaktif');
 
+  assert.equal((await call('GET', '/events', sari)).body.length, 0, 'tanpa seed, daftar acara kosong');
+  const ev_seedSite = (await db.query("SELECT id FROM donation_sites WHERE name = 'UDD PMI Kota Surabaya' ORDER BY id LIMIT 1"))[0].id;
+  for (const t of ['Donor Awal Satu', 'Donor Awal Dua']) {
+    const made = await call('POST', '/events', admin, { title: t, description: 'x', site_id: ev_seedSite, starts_at: ev_iso(3), ends_at: ev_iso(3, 4), organizer: 'Panitia', quota: 50 });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+  }
   const ev_evList = await call('GET', '/events', sari);
   assert.equal(ev_evList.status, 200);
   assert.ok(ev_evList.body.length >= 2);
