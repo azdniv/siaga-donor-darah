@@ -303,7 +303,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                   InputDecoration(labelText: context.tr('cr_patient')),
               validator: (v) => _required(v, context.tr('cr_patient')),
             ),
-            _section(Icons.bloodtype_outlined, context.tr('cr_section_need')),
+            _section(Icons.water_drop_outlined, context.tr('cr_section_need')),
             Text(context.tr('dp_blood_type'),
                 style: TextStyle(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 8),

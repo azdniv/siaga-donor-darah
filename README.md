@@ -62,7 +62,9 @@ mysql -u root < database/seed_events.sql
 Opsional, supaya statistik admin dan beranda tidak kosong saat demo, isi juga riwayat contoh (jalankan paling akhir, dan jangan sebelum `npm run test:e2e`):
 ```bash
 mysql -u root < database/seed_history.sql
+mysql -u root < database/seed_demo.sql
 ```
+`seed_demo.sql` menambah dua acara donor mendatang beserta pesertanya. Tanggalnya dihitung dari hari seed dijalankan, dan permintaan yang berstatus aktif di riwayat akan kedaluwarsa dalam kurang dari satu jam, jadi jalankan ulang seed ini sebelum demo.
 
 `schema.sql` membuat database `siaga_donor` dan menghapus tabel lama dengan nama yang sama, jadi jangan dijalankan ulang kalau datanya masih penting. Untuk database yang sudah berjalan, pakai file di `database/migrations/` secara berurutan.
 

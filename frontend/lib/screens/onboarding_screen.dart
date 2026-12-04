@@ -20,7 +20,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _page = 0;
 
   static const _icons = [
-    Icons.bloodtype_rounded,
+    Icons.water_drop_rounded,
     Icons.radar_rounded,
     Icons.volunteer_activism_rounded,
   ];

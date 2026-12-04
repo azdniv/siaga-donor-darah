@@ -223,7 +223,7 @@ class HowItWorksStrip extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                step(Icons.bloodtype_rounded, 'hw_request'),
+                step(Icons.water_drop_rounded, 'hw_request'),
                 arrow(),
                 step(Icons.hub_rounded, 'hw_match'),
                 arrow(),

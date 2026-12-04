@@ -45,7 +45,7 @@ class DonorProfile {
       rhesus: json['rhesus'] as String?,
       latitude: (json['latitude'] as num).toDouble(),
       longitude: (json['longitude'] as num).toDouble(),
-      isAvailable: json['is_available'] == true,
+      isAvailable: json['is_available'] == true || json['is_available'] == 1,
       lastDonationDate: last is String ? DateTime.parse(last) : null,
       maxDistanceKm: (json['max_distance_km'] as num?)?.toInt(),
     );

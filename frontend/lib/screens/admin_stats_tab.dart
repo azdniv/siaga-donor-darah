@@ -405,7 +405,7 @@ class _AdminStatsTabState extends State<AdminStatsTab> {
       Row(
         children: [
           _kpi(context.tr('st2_requests'), '${_n(totals['requests'])}',
-              Icons.bloodtype_rounded, 'st2_requests_info',
+              Icons.water_drop_rounded, 'st2_requests_info',
               hero: true),
           const SizedBox(width: 10),
           _kpi(context.tr('st2_fulfillment'),

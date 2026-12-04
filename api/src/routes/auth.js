@@ -87,7 +87,7 @@ router.get('/me', auth, async (req, res, next) => {
     );
     if (!users.length) return res.status(404).json({ error: 'User tidak ditemukan' });
     const profiles = await db.query('SELECT * FROM donor_profiles WHERE user_id = ?', [req.user.id]);
-    res.json({ ...users[0], has_recovery_code: !!users[0].has_recovery_code, donor_profile: profiles[0] || null });
+    res.json({ ...users[0], has_recovery_code: !!users[0].has_recovery_code, donor_profile: profiles[0] ? { ...profiles[0], is_available: !!profiles[0].is_available, leaderboard_anonymous: !!profiles[0].leaderboard_anonymous } : null });
   } catch (e) {
     next(e);
   }

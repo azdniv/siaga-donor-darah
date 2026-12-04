@@ -106,8 +106,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const _TabDef(
           labelKey: 'nav_requests',
-          icon: Icons.bloodtype_outlined,
-          selectedIcon: Icons.bloodtype,
+          icon: Icons.water_drop_outlined,
+          selectedIcon: Icons.water_drop_rounded,
           builder: _requests,
         ),
         const _TabDef(
@@ -127,8 +127,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<_TabDef> _adminTabs() => [
         _TabDef(
           labelKey: 'nav_home',
-          icon: Icons.dashboard_outlined,
-          selectedIcon: Icons.dashboard_rounded,
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
           builder: () => AdminDashboardTab(onGoToTab: _goTo),
         ),
         const _TabDef(

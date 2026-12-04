@@ -325,7 +325,7 @@ class _PreparationTab extends StatelessWidget {
         const SizedBox(height: 14),
         _stage(context, 2, 'edu_during',
             const ['edu_s1', 'edu_s2', 'edu_s3', 'edu_s4'],
-            Icons.bloodtype_rounded, 80),
+            Icons.water_drop_rounded, 80),
         const SizedBox(height: 14),
         _stage(context, 3, 'edu_after',
             const ['edu_a1', 'edu_a2', 'edu_a3', 'edu_a4', 'edu_a5'],
@@ -359,7 +359,7 @@ class _BloodTypesTab extends StatelessWidget {
       padding: _pagePadding,
       children: [
         _heading(context, context.tr('edu_types_title'),
-            icon: Icons.bloodtype_rounded),
+            icon: Icons.water_drop_rounded),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
           child: Text(context.tr('edu_types_sub'),

@@ -167,7 +167,7 @@ class _SiteFormScreenState extends State<SiteFormScreen> {
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   labelText: context.tr('site_name'),
-                  prefixIcon: const Icon(Icons.bloodtype_outlined),
+                  prefixIcon: const Icon(Icons.water_drop_outlined),
                 ),
                 validator: (v) => (v ?? '').trim().isEmpty
                     ? context.tr('v_required', {'field': context.tr('site_name')})

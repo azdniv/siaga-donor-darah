@@ -443,7 +443,7 @@ class _SiteCard extends StatelessWidget {
 
   IconData get _icon => switch (site.kind) {
         'hospital' => Icons.local_hospital_rounded,
-        'pmi' => Icons.bloodtype_rounded,
+        'pmi' => Icons.water_drop_rounded,
         _ => Icons.place_rounded,
       };
 

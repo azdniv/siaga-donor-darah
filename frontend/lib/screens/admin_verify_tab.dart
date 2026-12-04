@@ -124,33 +124,10 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
   }
 
   Future<void> _reject(BloodRequest r) async {
-    final controller = TextEditingController();
     final reason = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('av_reject_title')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 2,
-          decoration: InputDecoration(labelText: ctx.tr('av_reason')),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(ctx.tr('cancel'))),
-          FilledButton(
-            onPressed: () {
-              final text = controller.text.trim();
-              if (text.isEmpty) return;
-              Navigator.pop(ctx, text);
-            },
-            child: Text(ctx.tr('av_reject')),
-          ),
-        ],
-      ),
+      builder: (_) => const _RejectDialog(),
     );
-    controller.dispose();
     if (reason == null || !mounted) return;
 
     setState(() => _busy.add(r.id));
@@ -495,6 +472,55 @@ class _AdminVerifyTabState extends State<AdminVerifyTab> {
           ),
         ),
         Expanded(child: RefreshIndicator(onRefresh: _load, child: _body())),
+      ],
+    );
+  }
+}
+
+/// Dialog alasan penolakan. Controller dimiliki dialog sendiri supaya baru dibuang
+/// setelah animasi tutup selesai (membuang di luar dialog menyebabkan layar error merah).
+class _RejectDialog extends StatefulWidget {
+  const _RejectDialog();
+
+  @override
+  State<_RejectDialog> createState() => _RejectDialogState();
+}
+
+class _RejectDialogState extends State<_RejectDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    Navigator.pop(context, text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.tr('av_reject_title')),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLines: 2,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(labelText: context.tr('av_reason')),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.tr('cancel'))),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(context.tr('av_reject')),
+        ),
       ],
     );
   }

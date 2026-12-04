@@ -217,7 +217,7 @@ class _HomeTabState extends State<HomeTab> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _StatTile(
-                    icon: Icons.bloodtype_rounded,
+                    icon: Icons.water_drop_rounded,
                     value: _summary?.activeRequests,
                     loading: _loading,
                     label: context.tr('stat_requests'),

@@ -275,7 +275,7 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
           _tile(Icons.pending_actions_rounded, _n(d['pending']),
               context.tr('ad_tile_pending'),
               accent: p.warning, onTap: () => widget.onGoToTab(1)),
-          _tile(Icons.bloodtype_rounded, _n(d['active']),
+          _tile(Icons.water_drop_rounded, _n(d['active']),
               context.tr('ad_tile_active', {'c': _n(d['active_critical'])}),
               accent: p.info, onTap: () => widget.onGoToTab(2)),
           _tile(Icons.person_add_alt_1_rounded, _n(d['new_users_24h']),

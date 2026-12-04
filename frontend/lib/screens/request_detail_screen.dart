@@ -316,7 +316,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                 r.patientName),
             _info(Icons.local_hospital_outlined, context.tr('dt_hospital'),
                 r.hospitalName),
-            _info(Icons.bloodtype_outlined, context.tr('dt_need'),
+            _info(Icons.water_drop_outlined, context.tr('dt_need'),
                 context.tr('req_units', {'n': r.unitsNeeded})),
             _info(Icons.timer_outlined, context.tr('dt_deadline'),
                 r.neededBy == null

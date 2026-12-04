@@ -293,7 +293,7 @@ router.get('/users/:id', async (req, res, next) => {
               (SELECT COUNT(*) FROM request_matches WHERE donor_id = ? AND status = 'accepted') AS accepted`,
       [req.params.id, req.params.id, req.params.id]
     );
-    res.json({ ...rows[0], is_blocked: !!rows[0].is_blocked, summary: c[0] });
+    res.json({ ...rows[0], is_blocked: !!rows[0].is_blocked, is_available: !!rows[0].is_available, summary: c[0] });
   } catch (e) {
     next(e);
   }

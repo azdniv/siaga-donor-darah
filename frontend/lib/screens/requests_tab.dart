@@ -192,7 +192,7 @@ class _RequestsTabState extends State<RequestsTab> {
     if (_items.isEmpty) {
       return ListView(children: [
         EmptyState(
-          icon: Icons.bloodtype_outlined,
+          icon: Icons.water_drop_outlined,
           title: context.tr('req_empty_title'),
           message: context.tr('req_empty_msg'),
         ),

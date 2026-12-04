@@ -37,7 +37,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
     'five_donations': Icons.workspace_premium_rounded,
     'ten_donations': Icons.military_tech_rounded,
     'quick_responder': Icons.bolt_rounded,
-    'critical_hero': Icons.emergency_rounded,
+    'critical_hero': Icons.shield_rounded,
     'reliable': Icons.verified_rounded,
   };
 

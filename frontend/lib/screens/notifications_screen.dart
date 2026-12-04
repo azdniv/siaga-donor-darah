@@ -137,7 +137,7 @@ class NotificationsScreen extends StatelessWidget {
 
 /// Ikon menurut jenis notifikasi (dikenali dari judul asli dari server).
 IconData _iconFor(String title) {
-  if (title.contains('Dibutuhkan darah')) return Icons.bloodtype_rounded;
+  if (title.contains('Dibutuhkan darah')) return Icons.water_drop_rounded;
   if (title.contains('diperluas')) return Icons.radar_rounded;
   if (title.contains('kedaluwarsa')) return Icons.timer_off_outlined;
   if (title.contains('disetujui')) return Icons.verified_rounded;

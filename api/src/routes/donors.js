@@ -37,7 +37,7 @@ router.put('/me', async (req, res, next) => {
       [req.user.id, unknownBlood ? null : blood_type, unknownBlood ? null : rhesus, latitude, longitude, avail, last_donation_date || null, avail]
     );
     const rows = await db.query('SELECT * FROM donor_profiles WHERE user_id = ?', [req.user.id]);
-    res.json(rows[0]);
+    res.json({ ...rows[0], is_available: !!rows[0].is_available, leaderboard_anonymous: !!rows[0].leaderboard_anonymous });
   } catch (e) {
     next(e);
   }
@@ -47,7 +47,7 @@ router.get('/me', async (req, res, next) => {
   try {
     const rows = await db.query('SELECT * FROM donor_profiles WHERE user_id = ?', [req.user.id]);
     if (!rows.length) return res.status(404).json({ error: 'Profil pendonor belum dibuat' });
-    res.json(rows[0]);
+    res.json({ ...rows[0], is_available: !!rows[0].is_available, leaderboard_anonymous: !!rows[0].leaderboard_anonymous });
   } catch (e) {
     next(e);
   }
@@ -66,7 +66,7 @@ router.patch('/me/availability', async (req, res, next) => {
       req.user.id,
     ]);
     const rows = await db.query('SELECT * FROM donor_profiles WHERE user_id = ?', [req.user.id]);
-    res.json(rows[0]);
+    res.json({ ...rows[0], is_available: !!rows[0].is_available, leaderboard_anonymous: !!rows[0].leaderboard_anonymous });
   } catch (e) {
     next(e);
   }

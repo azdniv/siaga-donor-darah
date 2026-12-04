@@ -212,6 +212,15 @@ class _EligibilityCheckScreenState extends State<EligibilityCheckScreen> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+          child: Text(
+            context.tr('ec_other_hint'),
+            style: TextStyle(
+                fontSize: 12.5,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ),
         const SizedBox(height: 22),
         AppButton(
           label: context.tr('ec_check'),
